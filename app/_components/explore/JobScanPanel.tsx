@@ -243,9 +243,11 @@ export default function JobScanPanel() {
           ))}
         </select>
         <span className="text-sm text-zinc-600">
-          {state?.scannedAt
-            ? `上次扫描 ${formatScanTime(state.scannedAt)} · 新岗位 ${jobs.length}`
-            : '尚未扫描'}
+          {state === null
+            ? '加载中…'
+            : state.scannedAt
+              ? `上次扫描 ${formatScanTime(state.scannedAt)} · 新岗位 ${jobs.length}`
+              : '尚未扫描'}
         </span>
         <span className={`text-sm ${state?.pushedAt ? 'text-green-700' : 'text-zinc-400'}`}>
           {pushStatusText(state?.pushedAt ?? null)}
@@ -313,48 +315,6 @@ export default function JobScanPanel() {
             </div>
           )}
 
-          {jobs.length > 0 && groups.unranked.length > 0 && (
-            <section>
-              <div className="mb-2 flex flex-wrap items-center gap-3 text-sm">
-                <label className="flex items-center gap-1.5 text-zinc-600">
-                  <input type="checkbox" checked={allVisibleTicked} onChange={toggleAll} />
-                  全选
-                </label>
-                {FITS.map((f) => (
-                  <button
-                    key={f}
-                    onClick={() => toggleFit(f)}
-                    className={`rounded-full border px-2.5 py-0.5 text-xs ${
-                      fits.has(f) ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-200 text-zinc-500 hover:bg-zinc-50'
-                    }`}
-                  >
-                    {f}
-                  </button>
-                ))}
-                <AgeChips value={ageDays} onChange={setAgeDays} hiddenUndated={hiddenUndated} />
-                <span className="text-zinc-500">{counter}</span>
-                <div className="ml-auto flex gap-2">
-                  <button
-                    onClick={() => void post('/api/job-scan/rank', { keys: tickedKeys })}
-                    disabled={disabled || tickedKeys.length === 0}
-                    className={BTN_PRIMARY}
-                  >
-                    Rank 已选 ({tickedKeys.length}){hiddenTicked > 0 && ` (含 ${hiddenTicked} 条被筛选隐藏)`}
-                  </button>
-                  <button onClick={onRankAllClick} disabled={disabled || unrankedCount === 0} className={BTN_GHOST}>
-                    Rank 全部 ({unrankedCount})
-                  </button>
-                </div>
-              </div>
-              <ul className="divide-y divide-zinc-100 rounded-lg border border-zinc-200">
-                {visible.map((j) => (
-                  <ScanRow key={j.key} job={j} now={now} checked={ticked.has(j.key)} onToggle={() => toggleTick(j.key)} />
-                ))}
-                {visible.length === 0 && <li className="px-3 py-3 text-sm text-zinc-400">当前筛选下没有岗位</li>}
-              </ul>
-            </section>
-          )}
-
           {(groups.ranked.length > 0 || groups.errored.length > 0 || groups.excluded.length > 0) && (
             <section>
               <div className="mb-2 flex flex-wrap items-center gap-3">
@@ -400,6 +360,48 @@ export default function JobScanPanel() {
               )}
             </section>
           )}
+          {jobs.length > 0 && groups.unranked.length > 0 && (
+            <section>
+              <div className="mb-2 flex flex-wrap items-center gap-3 text-sm">
+                <label className="flex items-center gap-1.5 text-zinc-600">
+                  <input type="checkbox" checked={allVisibleTicked} onChange={toggleAll} />
+                  全选
+                </label>
+                {FITS.map((f) => (
+                  <button
+                    key={f}
+                    onClick={() => toggleFit(f)}
+                    className={`rounded-full border px-2.5 py-0.5 text-xs ${
+                      fits.has(f) ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-200 text-zinc-500 hover:bg-zinc-50'
+                    }`}
+                  >
+                    {f}
+                  </button>
+                ))}
+                <AgeChips value={ageDays} onChange={setAgeDays} hiddenUndated={hiddenUndated} />
+                <span className="text-zinc-500">{counter}</span>
+                <div className="ml-auto flex gap-2">
+                  <button
+                    onClick={() => void post('/api/job-scan/rank', { keys: tickedKeys })}
+                    disabled={disabled || tickedKeys.length === 0}
+                    className={BTN_PRIMARY}
+                  >
+                    Rank 已选 ({tickedKeys.length}){hiddenTicked > 0 && ` (含 ${hiddenTicked} 条被筛选隐藏)`}
+                  </button>
+                  <button onClick={onRankAllClick} disabled={disabled || unrankedCount === 0} className={BTN_GHOST}>
+                    Rank 全部 ({unrankedCount})
+                  </button>
+                </div>
+              </div>
+              <ul className="divide-y divide-zinc-100 rounded-lg border border-zinc-200">
+                {visible.map((j) => (
+                  <ScanRow key={j.key} job={j} now={now} checked={ticked.has(j.key)} onToggle={() => toggleTick(j.key)} />
+                ))}
+                {visible.length === 0 && <li className="px-3 py-3 text-sm text-zinc-400">当前筛选下没有岗位</li>}
+              </ul>
+            </section>
+          )}
+
         </div>
       )}
     </div>
