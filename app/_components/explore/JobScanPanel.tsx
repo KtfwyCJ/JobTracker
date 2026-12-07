@@ -54,7 +54,6 @@ const BTN_GHOST = `${BTN} border border-zinc-200 bg-white text-zinc-700 hover:bg
 
 export default function JobScanPanel() {
   const [state, setState] = useState<PanelState | null>(null)
-  const [open, setOpen] = useState(true)
   const [ticked, setTicked] = useState<Set<string>>(new Set())
   const [fits, setFits] = useState<Set<Fit>>(new Set(DEFAULT_FITS))
   const [actionError, setActionError] = useState<string | null>(null)
@@ -218,16 +217,8 @@ export default function JobScanPanel() {
   const errorText = actionError ?? state?.error ?? null
 
   return (
-    <div className="shrink-0 border-b border-zinc-200 bg-white">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-        <button
-          onClick={() => setOpen((o) => !o)}
-          className="text-sm text-zinc-500 hover:text-zinc-900"
-          aria-label={open ? '收起' : '展开'}
-          aria-expanded={open}
-        >
-          {open ? '▾' : '▸'}
-        </button>
+    <div className="flex min-h-0 flex-1 flex-col bg-white">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-zinc-200 px-4 py-3">
         <button onClick={onScanClick} disabled={disabled} className={BTN_PRIMARY}>
           扫描岗位
         </button>
@@ -271,8 +262,7 @@ export default function JobScanPanel() {
         {notice && <span className={`text-sm ${notice.warn ? 'text-amber-700' : 'text-green-700'}`}>{notice.text}</span>}
       </div>
 
-      {open && (
-        <div className="max-h-[50vh] space-y-3 overflow-y-auto border-t border-zinc-100 px-4 py-3">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
           {state?.careerGoalsMissing && (
             <div className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-700">
               未找到 career goals 配置，排序将缺少职业目标上下文
@@ -403,7 +393,6 @@ export default function JobScanPanel() {
           )}
 
         </div>
-      )}
     </div>
   )
 }
