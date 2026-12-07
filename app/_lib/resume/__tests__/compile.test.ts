@@ -27,15 +27,15 @@ describe('parsePageFill', () => {
   it('returns null without a marker', () => {
     expect(parsePageFill('\\relax')).toBeNull()
   })
-  it('does not round before the gate (~1.504 stays > 1.5)', () => {
+  it('does not round before the gate (~1.604 stays > 1.6)', () => {
     const h = 845.04684
-    const ySp = Math.round((h - M - 0.504 * (h - 2 * M)) * 65536)
+    const ySp = Math.round((h - M - 0.604 * (h - 2 * M)) * 65536)
     const v = parsePageFill(`\\resumeend{2}{${ySp}}{${h}pt}`)!
-    expect(v).toBeCloseTo(1.504, 3)
+    expect(v).toBeCloseTo(1.604, 3)
     expect(v).toBeGreaterThan(MAX_PAGE_FILL)
   })
   it('exposes the limit', () => {
-    expect(MAX_PAGE_FILL).toBe(1.5)
+    expect(MAX_PAGE_FILL).toBe(1.6)
   })
 })
 

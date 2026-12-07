@@ -84,10 +84,15 @@ describe('store', () => {
     await updateVersion(id, { llmPlan }, root, { compile })
     expect(readVersionView(id, root).accepted.length).toBeGreaterThan(0)
   })
-  it('pageFill over max blocks finalize', async () => {
-    fill = 1.6
+  it('pageFill up to 1.6 pages can be finalized', async () => {
+    fill = 1.55
     const id = await mk()
-    expect(1.6).toBeGreaterThan(MAX_PAGE_FILL)
+    expect(readVersionView(id, root).canFinalize).toBe(true)
+  })
+  it('pageFill over max blocks finalize', async () => {
+    fill = 1.65
+    const id = await mk()
+    expect(1.65).toBeGreaterThan(MAX_PAGE_FILL)
     expect(readVersionView(id, root).canFinalize).toBe(false)
     await expect(finalizeVersion(id, root)).rejects.toBeInstanceOf(FinalizeNotAllowedError)
   })
@@ -134,12 +139,12 @@ describe('finalize gates', () => {
     await updateVersion(id, { accepted: [] }, root, { compile })
     expect(readVersionView(id, root).canFinalize).toBe(true)
   })
-  it('unrounded fill just over the limit (~1.504) blocks finalize', async () => {
+  it('unrounded fill just over the limit (~1.604) blocks finalize', async () => {
     const h = 845.04684, M = 0.6 * 72.27
-    const ySp = Math.round((h - M - 0.504 * (h - 2 * M)) * 65536)
+    const ySp = Math.round((h - M - 0.604 * (h - 2 * M)) * 65536)
     fill = parsePageFill(`\\resumeend{2}{${ySp}}{${h}pt}`)
     expect(fill!).toBeGreaterThan(MAX_PAGE_FILL)
-    expect(fill!).toBeCloseTo(1.504, 3)
+    expect(fill!).toBeCloseTo(1.604, 3)
     const id = await mk()
     expect(readVersionView(id, root).canFinalize).toBe(false)
     await expect(finalizeVersion(id, root)).rejects.toBeInstanceOf(FinalizeNotAllowedError)

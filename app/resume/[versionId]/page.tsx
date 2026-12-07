@@ -15,7 +15,7 @@ import { useVersion } from './useVersion'
 
 // Mirrors PROFILE_IDS / MAX_PAGE_FILL in app/_lib/resume — not imported to keep server modules out of the client bundle.
 const PROFILES: ProfileId[] = ['ai-engineer', 'senior-fullstack', 'senior-frontend']
-const MAX_PAGE_FILL = 1.5
+const MAX_PAGE_FILL = 1.6
 const LOCKED_NOTE = '已手动编辑 LaTeX，建议已锁定。放弃手改后可重新勾选。'
 
 const card = 'rounded-xl border border-zinc-200 bg-white p-4 shadow-sm'

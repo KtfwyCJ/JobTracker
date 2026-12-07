@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 const execFileAsync = promisify(execFile)
 
-export const MAX_PAGE_FILL = 1.5
+export const MAX_PAGE_FILL = 1.6
 
 const PDFLATEX = process.env.PDFLATEX_PATH ?? '/Library/TeX/texbin/pdflatex'
 const SP_PER_PT = 65536
