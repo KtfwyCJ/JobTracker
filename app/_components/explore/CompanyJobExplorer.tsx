@@ -222,7 +222,7 @@ export default function CompanyJobExplorer({ onApply }: { onApply: (p: ApplyPref
           {minDate && (
             <button onClick={() => setMinDate('')} className="mt-1 text-[10px] text-zinc-400 underline decoration-dotted hover:text-zinc-600">Clear</button>
           )}
-          <p className="mt-1 text-[10px] text-zinc-400">Blank = last 30 days. Jobs with no detectable date are hidden once a date is set.</p>
+          <p className="mt-1 text-[10px] text-zinc-400">Blank = last 30 days. Jobs with no detectable date are hidden once a date is set (except from the company&apos;s own ATS).</p>
         </div>
 
         <div>

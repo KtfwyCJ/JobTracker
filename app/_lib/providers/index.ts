@@ -49,8 +49,23 @@ export async function detectAts(careerPortalUrl: string): Promise<AtsMapping | n
   }
 }
 
-export async function fetchAtsJobs(mapping: AtsMapping, companyName: string): Promise<JobPosting[]> {
+export interface FetchAtsOptions {
+  /** Throw on network / non-OK errors instead of returning []. The job scan uses this to report failures. */
+  strict?: boolean
+}
+
+/** Lenient by default (the Watchlist treats a failed board as empty); pass `{ strict: true }` to get errors. */
+export async function fetchAtsJobs(
+  mapping: AtsMapping,
+  companyName: string,
+  opts: FetchAtsOptions = {}
+): Promise<JobPosting[]> {
   const provider = PROVIDERS.find((p) => p.id === mapping.platform)
   if (!provider) return []
-  return provider.fetchJobs(mapping.board, companyName)
+  if (opts.strict) return provider.fetchJobs(mapping.board, companyName)
+  try {
+    return await provider.fetchJobs(mapping.board, companyName)
+  } catch {
+    return []
+  }
 }
