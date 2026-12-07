@@ -32,6 +32,7 @@ export async function searchWorkable(cfg: ScanConfig, f: Fetch = fetch): Promise
   await Promise.all(
     tasks.map(({ q, loc }) =>
       limit(async () => {
+        if (blocked) return // rate-limited: don't start queued requests
         let pageToken = ''
         for (let page = 0; page < MAX_PAGES; page++) {
           try {

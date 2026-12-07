@@ -74,6 +74,13 @@ describe('searchWorkable', () => {
     expect(calls).toHaveLength(2) // one per location, no paging after failure
     expect(r.jobs).toEqual([])
   })
+
+  it('429 -> queued tasks are skipped once blocked', async () => {
+    const { f, calls } = fakeFetch(() => text('', 429))
+    const r = await searchWorkable({ ...cfg, queries: ['a', 'b', 'c', 'd', 'e'] }, f) // 10 tasks
+    expect(r.status.status).toBe('blocked')
+    expect(calls.length).toBeLessThanOrEqual(4) // only the tasks already in flight under pLimit(4)
+  })
 })
 
 describe('searchGermanTechJobs', () => {
