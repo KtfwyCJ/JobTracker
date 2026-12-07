@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Fit, Phase, ScanJob, ScanState } from '../../_lib/jobScan/types'
 import {
   SCAN_WINDOWS,
+  filterByAge,
   formatPosted,
   formatScanTime,
   groupJobs,
@@ -21,6 +22,12 @@ type PanelState = ScanState & { running: boolean; mailMissing: string[]; careerG
 
 const FITS: Fit[] = ['High', 'Medium', 'Low', '?']
 const DEFAULT_FITS: Fit[] = ['High', 'Medium']
+const AGE_CHIPS: { days: number | null; label: string }[] = [
+  { days: null, label: '全部' },
+  { days: 1, label: '24小时' },
+  { days: 3, label: '3天' },
+  { days: 7, label: '7天' },
+]
 const FIT_STYLE: Record<Fit, string> = {
   High: 'bg-green-100 text-green-700',
   Medium: 'bg-amber-100 text-amber-700',
@@ -57,6 +64,7 @@ export default function JobScanPanel() {
   const [notice, setNotice] = useState<{ text: string; warn: boolean } | null>(null)
   const [confirmRankAll, setConfirmRankAll] = useState(false)
   const [days, setDays] = useState<number | null>(null)
+  const [ageDays, setAgeDays] = useState<number | null>(null)
 
   const batchRef = useRef<string | null | undefined>(undefined)
   const phaseRef = useRef<Phase | null>(null)
@@ -121,8 +129,15 @@ export default function JobScanPanel() {
 
   const jobs = useMemo(() => state?.jobs ?? [], [state])
   const groups = useMemo(() => groupJobs(jobs), [jobs])
-  const visible = groups.unranked.filter((j) => fits.has(j.fit))
+  const now = new Date()
+  const fitVisible = groups.unranked.filter((j) => fits.has(j.fit))
+  const { visible, hiddenUndated: hiddenUndatedUnranked } = filterByAge(fitVisible, ageDays, now)
   const tickedKeys = groups.unranked.filter((j) => ticked.has(j.key)).map((j) => j.key)
+  const visibleTicked = visible.filter((j) => ticked.has(j.key)).length
+  const hiddenTicked = tickedKeys.length - visibleTicked
+  const rankedAge = filterByAge(groups.ranked, ageDays, now)
+  const excludedAge = filterByAge(groups.excluded, ageDays, now)
+  const hiddenUndated = hiddenUndatedUnranked + rankedAge.hiddenUndated + excludedAge.hiddenUndated
   const allVisibleTicked = visible.length > 0 && visible.every((j) => ticked.has(j.key))
   const phase = state?.phase ?? 'idle'
   const disabled = busy || running
@@ -130,7 +145,6 @@ export default function JobScanPanel() {
   const pushable = groups.ranked.length
   const unrankedCount = jobs.filter((j) => !j.rank).length
   const interrupted = interruptedNotice(state?.interruptedFrom)
-  const now = new Date()
 
   function startScan() {
     setConfirmScan(false)
@@ -318,14 +332,15 @@ export default function JobScanPanel() {
                     {f}
                   </button>
                 ))}
-                <span className="text-zinc-500">已选 {tickedKeys.length} / {groups.unranked.length}</span>
+                <AgeChips value={ageDays} onChange={setAgeDays} hiddenUndated={hiddenUndated} />
+                <span className="text-zinc-500">已选 {tickedKeys.length} / {visible.length}</span>
                 <div className="ml-auto flex gap-2">
                   <button
                     onClick={() => void post('/api/job-scan/rank', { keys: tickedKeys })}
                     disabled={disabled || tickedKeys.length === 0}
                     className={BTN_PRIMARY}
                   >
-                    Rank 已选 ({tickedKeys.length})
+                    Rank 已选 ({tickedKeys.length}){hiddenTicked > 0 && ` (含 ${hiddenTicked} 条被筛选隐藏)`}
                   </button>
                   <button onClick={onRankAllClick} disabled={disabled || unrankedCount === 0} className={BTN_GHOST}>
                     Rank 全部 ({unrankedCount})
@@ -343,8 +358,9 @@ export default function JobScanPanel() {
 
           {(groups.ranked.length > 0 || groups.errored.length > 0 || groups.excluded.length > 0) && (
             <section>
-              <div className="mb-2 flex items-center gap-3">
-                <h3 className="text-sm font-semibold text-zinc-700">已排序 ({groups.ranked.length})</h3>
+              <div className="mb-2 flex flex-wrap items-center gap-3">
+                <h3 className="text-sm font-semibold text-zinc-700">已排序 ({rankedAge.visible.length})</h3>
+                <AgeChips value={ageDays} onChange={setAgeDays} hiddenUndated={hiddenUndated} />
                 {phase === 'ranked' && (
                   <button
                     onClick={() => void push()}
@@ -360,7 +376,7 @@ export default function JobScanPanel() {
                 )}
               </div>
               <ul className="divide-y divide-zinc-100 rounded-lg border border-zinc-200">
-                {groups.ranked.map((j) => (
+                {rankedAge.visible.map((j) => (
                   <RankedRow key={j.key} job={j} now={now} open={expanded.has(j.key)} onToggle={() => toggleExpanded(j.key)} />
                 ))}
                 {groups.errored.map((j) => (
@@ -370,11 +386,11 @@ export default function JobScanPanel() {
                   </li>
                 ))}
               </ul>
-              {groups.excluded.length > 0 && (
+              {excludedAge.visible.length > 0 && (
                 <div className="mt-3">
-                  <h3 className="mb-1 text-sm font-semibold text-zinc-500">✕ 已排除 ({groups.excluded.length})</h3>
+                  <h3 className="mb-1 text-sm font-semibold text-zinc-500">✕ 已排除 ({excludedAge.visible.length})</h3>
                   <ul className="divide-y divide-zinc-100 rounded-lg border border-zinc-200 bg-zinc-50">
-                    {groups.excluded.map((j) => (
+                    {excludedAge.visible.map((j) => (
                       <li key={j.key} className="px-3 py-2 text-sm text-zinc-500">
                         {j.title} · {j.company}
                         <span className="ml-2 text-xs text-zinc-400">{j.rank?.excludedReason}</span>
@@ -387,6 +403,27 @@ export default function JobScanPanel() {
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+function AgeChips({ value, onChange, hiddenUndated }: { value: number | null; onChange: (d: number | null) => void; hiddenUndated: number }) {
+  return (
+    <div className="flex items-center gap-1.5 text-xs text-zinc-500">
+      <span>发布于:</span>
+      {AGE_CHIPS.map((c) => (
+        <button
+          key={c.label}
+          onClick={() => onChange(c.days)}
+          aria-pressed={value === c.days}
+          className={`rounded-full border px-2.5 py-0.5 text-xs ${
+            value === c.days ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-200 text-zinc-500 hover:bg-zinc-50'
+          }`}
+        >
+          {c.label}
+        </button>
+      ))}
+      {value !== null && hiddenUndated > 0 && <span>{hiddenUndated} 条无日期已隐藏</span>}
     </div>
   )
 }

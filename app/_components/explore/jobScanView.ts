@@ -60,6 +60,20 @@ export function formatPosted(iso: string, now: Date): string {
   return `${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
+/** Client-side "posted within" filter; with a limit, undated or unparseable jobs are hidden and counted. */
+export function filterByAge(jobs: ScanJob[], maxDays: number | null, now: Date): { visible: ScanJob[]; hiddenUndated: number } {
+  if (maxDays === null) return { visible: jobs, hiddenUndated: 0 }
+  const limit = maxDays * 86400000
+  const visible: ScanJob[] = []
+  let hiddenUndated = 0
+  for (const j of jobs) {
+    const t = j.postedAt ? new Date(j.postedAt).getTime() : NaN
+    if (Number.isNaN(t)) hiddenUndated++
+    else if (now.getTime() - t <= limit) visible.push(j)
+  }
+  return { visible, hiddenUndated }
+}
+
 export function sourceBadge(s: SourceStatusEntry): { text: string; tone: 'ok' | 'warn' | 'error'; title: string | undefined } {
   const label = sourceLabel(s.source)
   if (s.status === 'ok') {

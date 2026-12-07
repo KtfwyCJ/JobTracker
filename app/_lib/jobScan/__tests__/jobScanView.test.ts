@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   formatScanTime, sourceLabel, groupJobs, pushStatusText, locationText, rankMarkers,
-  formatPosted, sourceBadge, rankAllNeedsConfirm, interruptedNotice, showPushConfirm, SCAN_WINDOWS,
+  formatPosted, filterByAge, sourceBadge, rankAllNeedsConfirm, interruptedNotice, showPushConfirm, SCAN_WINDOWS,
 } from '../../../_components/explore/jobScanView'
 import type { ScanJob } from '../types'
 
@@ -104,5 +104,37 @@ describe('jobScanView', () => {
       { days: 7, label: '7天' },
       { days: 14, label: '14天' },
     ])
+  })
+  describe('filterByAge', () => {
+    const now = new Date('2026-12-07T12:00:00Z')
+    const ago = (h: number) => new Date(now.getTime() - h * 3600_000).toISOString()
+    const jobs = [
+      job({ key: 'a', postedAt: ago(2) }),
+      job({ key: 'b', postedAt: ago(48) }),
+      job({ key: 'c', postedAt: ago(24 * 6) }),
+      job({ key: 'd', postedAt: ago(24 * 10) }),
+      job({ key: 'e', postedAt: '' }),
+      job({ key: 'f', postedAt: 'garbage' }),
+    ]
+    const keys = (r: { visible: ScanJob[] }) => r.visible.map((j) => j.key)
+
+    it('null keeps everything, undated included', () => {
+      const r = filterByAge(jobs, null, now)
+      expect(keys(r)).toEqual(['a', 'b', 'c', 'd', 'e', 'f'])
+      expect(r.hiddenUndated).toBe(0)
+    })
+    it('keeps jobs within 1/3/7 days and counts undated and invalid dates', () => {
+      expect(keys(filterByAge(jobs, 1, now))).toEqual(['a'])
+      expect(keys(filterByAge(jobs, 3, now))).toEqual(['a', 'b'])
+      const r = filterByAge(jobs, 7, now)
+      expect(keys(r)).toEqual(['a', 'b', 'c'])
+      expect(r.hiddenUndated).toBe(2)
+    })
+    it('boundary is inclusive and future dates count as within', () => {
+      const edge = job({ key: 'edge', postedAt: ago(24) })
+      const over = job({ key: 'over', postedAt: new Date(now.getTime() - 24 * 3600_000 - 1).toISOString() })
+      const future = job({ key: 'fut', postedAt: ago(-5) })
+      expect(keys(filterByAge([edge, over, future], 1, now))).toEqual(['edge', 'fut'])
+    })
   })
 })
