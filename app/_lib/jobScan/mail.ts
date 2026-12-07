@@ -73,15 +73,16 @@ export function buildEmail(
 
   if (main.length) {
     const fit = (j: ScanJob) => `${gradeEmoji(j.rank!.grade)} ${j.rank!.grade}`
-    main.forEach((j, i) => text.push(`${i + 1}. ${fit(j)} · ${j.title} — ${j.company} — ${j.url}`))
+    main.forEach((j, i) => text.push(`${i + 1}. ${j.rank!.total} ${fit(j)} · ${j.title} — ${j.company} — ${j.url}`))
     text.push('')
     const th = 'text-align:left;padding:6px 8px;border-bottom:2px solid #ddd;background:#f6f6f6'
     const td = 'padding:6px 8px;border-bottom:1px solid #eee;vertical-align:top'
     html.push('<table style="border-collapse:collapse;width:100%;margin:0 0 16px">')
-    html.push(`<tr><th style="${th}">#</th><th style="${th}">匹配</th><th style="${th}">岗位</th><th style="${th}">公司</th><th style="${th}">链接</th></tr>`)
+    html.push(`<tr><th style="${th}">#</th><th style="${th}">分数</th><th style="${th}">匹配</th><th style="${th}">岗位</th><th style="${th}">公司</th><th style="${th}">链接</th></tr>`)
     main.forEach((j, i) => {
       html.push(
-        `<tr><td style="${td};color:#888">${i + 1}</td><td style="${td};white-space:nowrap">${esc(fit(j))}</td>` +
+        `<tr><td style="${td};color:#888">${i + 1}</td><td style="${td};font-weight:600">${j.rank!.total}</td>` +
+          `<td style="${td};white-space:nowrap">${esc(fit(j))}</td>` +
           `<td style="${td}">${esc(j.title)}</td>` +
           `<td style="${td}">${esc(j.company)}</td><td style="${td}"><a href="${esc(j.url)}">打开</a></td></tr>`,
       )
