@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatScanTime, sourceLabel, groupJobs, pushStatusText, locationText } from '../../../_components/explore/jobScanView'
+import { formatScanTime, sourceLabel, groupJobs, pushStatusText, locationText, rankMarkers } from '../../../_components/explore/jobScanView'
 import type { ScanJob } from '../types'
 
 const job = (over: Partial<ScanJob>): ScanJob => ({
@@ -47,5 +47,12 @@ describe('jobScanView', () => {
     expect(pushStatusText(null)).toBe('未推送')
     const d = new Date(2026, 11, 7, 14, 30)
     expect(pushStatusText(d.toISOString())).toBe('已推送 ✓ 12-07 14:30')
+  })
+
+  it('📍 marks preferred location only, not a location FLAG', () => {
+    const base = { flagged: false, urgent: false, location: { verdict: 'FLAG', note: 'x' } }
+    const r = base as unknown as NonNullable<ScanJob['rank']>
+    expect(rankMarkers(job({ rank: r, preferred: true }))).toEqual(['📍'])
+    expect(rankMarkers(job({ rank: r, preferred: false }))).toEqual([])
   })
 })

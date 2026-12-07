@@ -37,3 +37,9 @@ export function groupJobs(jobs: ScanJob[]) {
     errored: jobs.filter((j) => j.rankError),
   }
 }
+
+export function rankMarkers(job: ScanJob): string[] {
+  const r = job.rank
+  if (!r) return []
+  return [r.flagged ? '⚠' : '', r.urgent ? '🔥' : '', job.preferred ? '📍' : ''].filter(Boolean)
+}

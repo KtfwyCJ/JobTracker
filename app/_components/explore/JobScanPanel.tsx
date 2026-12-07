@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Fit, Phase, ScanJob, ScanState } from '../../_lib/jobScan/types'
-import { formatScanTime, groupJobs, locationText, pushStatusText, sourceLabel } from './jobScanView'
+import { formatScanTime, groupJobs, locationText, pushStatusText, sourceLabel, rankMarkers } from './jobScanView'
 
 type PanelState = ScanState & { running: boolean; mailMissing: string[]; careerGoalsMissing: boolean }
 
@@ -21,6 +21,7 @@ const GRADE_STYLE: Record<string, string> = {
   'Weak Fit': 'bg-orange-100 text-orange-700',
   'Poor Fit': 'bg-red-100 text-red-700',
 }
+const MARKER_TITLE: Record<string, string> = { '⚠': '有待核实项', '🔥': '临近截止', '📍': '首选地点' }
 const BTN = 'rounded-lg px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40'
 const BTN_PRIMARY = `${BTN} bg-zinc-900 text-white hover:bg-zinc-700`
 const BTN_GHOST = `${BTN} border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50`
@@ -351,9 +352,7 @@ function RankedRow({ job, open, onToggle }: { job: ScanJob; open: boolean; onTog
       <div className="flex items-center gap-3">
         <span className="w-8 text-right font-semibold text-zinc-900">{r.total}</span>
         <span className={`rounded px-1.5 py-0.5 text-xs ${GRADE_STYLE[r.grade] ?? 'bg-zinc-100 text-zinc-600'}`}>{r.grade}</span>
-        {r.flagged && <span title="有待核实项">⚠</span>}
-        {r.urgent && <span title="临近截止">🔥</span>}
-        {r.location.verdict !== 'PASS' && <span title={r.location.note}>📍</span>}
+        {rankMarkers(job).map((m) => <span key={m} title={MARKER_TITLE[m]}>{m}</span>)}
         <button onClick={onToggle} className="min-w-0 flex-1 truncate text-left text-zinc-900 hover:underline" aria-expanded={open}>
           {job.title} · {job.company}
         </button>
