@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { CallModel } from '../../resume/llm'
 import { readLog, writeLog, type LogRow } from '../log'
-import { BusyError, RefusedError, currentState, markPushed, push, startRank, startScan, __resetRunnerForTests, type RunnerDeps } from '../runner'
+import { BusyError, RefusedError, currentState, markPushed, push, pushView, startRank, startScan, __resetRunnerForTests, type RunnerDeps } from '../runner'
 import { EMPTY_STATE, readState, stripDescriptions, writeState } from '../state'
 import type { SourceResult } from '../sources'
 import type { RawScanJob, ScanJob, ScanSource, ScanState } from '../types'
@@ -385,7 +385,9 @@ describe('push', () => {
     expect(s.pushedAt).toBe(NOW.toISOString())
     expect(readLog(root).every((r) => r.pushedAt === '2026-12-07')).toBe(true)
 
-    await expect(push(deps({ send }))).rejects.toThrow('本批已推送')
+    expect(s.jobs.every((j) => j.pushedAt === NOW.toISOString())).toBe(true)
+
+    await expect(push(deps({ send }))).rejects.toThrow('没有可推送的排序结果')
     expect(sent).toHaveLength(1)
   })
 
@@ -414,12 +416,14 @@ describe('guards against double pushes', () => {
     return { mails, send: async (m: Mail) => { mails.push(m) } }
   }
 
-  it('push refuses when the batch already has pushedAt', async () => {
+  it('push skips jobs already marked pushed in state', async () => {
     await rankedBatch()
-    writeState({ ...readState(root), pushedAt: NOW.toISOString() }, root)
+    const s0 = readState(root)
+    writeState({ ...s0, jobs: s0.jobs.map((j) => (j.title === 'AI Engineer' ? { ...j, pushedAt: NOW.toISOString() } : j)) }, root)
     const { mails, send } = spySend()
-    await expect(push(deps({ send }))).rejects.toThrow('本批已推送')
-    expect(mails).toHaveLength(0)
+    await expect(push(deps({ send }))).resolves.toEqual({ sent: 1 })
+    expect(mails[0].text).toContain('Software Engineer')
+    expect(mails[0].text).not.toContain('AI Engineer')
     await expect(startScan({}, deps())).resolves.toBeUndefined() // flag released
   })
 
@@ -523,8 +527,9 @@ describe('guards against double pushes', () => {
   it('markPushed refuses unless the push outcome is unknown, and when busy', async () => {
     await rankedBatch()
     expect(() => markPushed(deps())).toThrow('没有待确认的推送')
-    writeState({ ...readState(root), phase: 'pushing', pushedAt: NOW.toISOString() }, root)
-    expect(() => markPushed(deps())).toThrow('本批已推送')
+    const s0 = readState(root)
+    writeState({ ...s0, phase: 'pushing', jobs: s0.jobs.map((j) => ({ ...j, pushedAt: NOW.toISOString() })) }, root)
+    expect(() => markPushed(deps())).toThrow('没有可推送的岗位')
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
     const run = startScan({}, deps({ sources: { freehire: async () => { await gate; return ok('freehire', [])() } } }))
@@ -581,5 +586,114 @@ describe('scan window', () => {
 
   it('EMPTY_STATE remembers 14 days', () => {
     expect(EMPTY_STATE.scanDays).toBe(14)
+  })
+})
+
+describe('retry after push', () => {
+  const LATER = new Date(2026, 11, 7, 15, 0, 0)
+  const spy = () => {
+    const mails: { subject: string; text: string }[] = []
+    return { mails, send: async (m: { subject: string; text: string }) => { mails.push(m) } }
+  }
+  /** Rank output per title: 'fail' throws, 'german' is a language FAIL, anything else passes. */
+  function callFor(plan: Record<string, 'fail' | 'german'>): CallModel {
+    const base = fakeCall().call
+    return async (args) => {
+      if (args.effort === 'low') return base(args)
+      const title = /^Title: (.*)$/m.exec(args.user)![1]
+      if (plan[title] === 'fail') throw new Error('JD 获取失败')
+      if (plan[title] === 'german') return { ...rankOut(), language: { verdict: 'FAIL', quote: 'fließend Deutsch' } }
+      return rankOut()
+    }
+  }
+  async function pushedWithFailure(plan: Record<string, 'fail' | 'german'> = { 'Platform Engineer': 'fail' }) {
+    await scanned(['Software Engineer', 'AI Engineer', 'Platform Engineer'])
+    await startRank('all', deps({ call: callFor(plan) }))
+    const first = spy()
+    await push(deps({ send: first.send }))
+    return first
+  }
+  const keyOf = (title: string) => readState(root).jobs.find((j) => j.title === title)!.key
+
+  it('ranks failed jobs after a push and pushes only the new results', async () => {
+    const first = await pushedWithFailure()
+    expect(first.mails[0].text).toContain('Software Engineer')
+    expect(readState(root).phase).toBe('pushed')
+
+    await startRank([keyOf('Platform Engineer')], deps({ call: callFor({}), now: () => LATER }))
+    let s = readState(root)
+    expect(s.phase).toBe('ranked')
+    expect(s.jobs.find((j) => j.title === 'Platform Engineer')!.rank).toBeDefined()
+    expect(s.jobs.find((j) => j.title === 'Platform Engineer')!.rankError).toBeUndefined()
+
+    const second = spy()
+    await expect(push(deps({ send: second.send, now: () => LATER }))).resolves.toEqual({ sent: 1 })
+    expect(second.mails[0].text).toContain('Platform Engineer')
+    expect(second.mails[0].text).not.toContain('Software Engineer')
+    expect(second.mails[0].text).not.toContain('AI Engineer')
+    s = readState(root)
+    expect(s.phase).toBe('pushed')
+    expect(s.pushedAt).toBe(LATER.toISOString())
+    expect(readLog(root).find((r) => r.title === 'Platform Engineer')!.pushedAt).toBe('2026-12-07')
+    await expect(push(deps({ send: second.send }))).rejects.toThrow('没有可推送的排序结果')
+    expect(second.mails).toHaveLength(1)
+  })
+
+  it('returns to pushed when a retry yields nothing new to push', async () => {
+    await pushedWithFailure()
+    await startRank([keyOf('Platform Engineer')], deps({ call: callFor({ 'Platform Engineer': 'german' }) }))
+    expect(readState(root).phase).toBe('pushed')
+    const { mails, send } = spy()
+    await expect(push(deps({ send }))).rejects.toThrow('没有可推送的排序结果')
+    expect(mails).toHaveLength(0)
+  })
+
+  it('lists only newly excluded jobs in the next mail', async () => {
+    const first = await pushedWithFailure({ 'AI Engineer': 'german', 'Platform Engineer': 'fail' })
+    expect(first.mails[0].text).toContain('AI Engineer')
+    await startRank([keyOf('Platform Engineer')], deps({ call: callFor({}), now: () => LATER }))
+    const second = spy()
+    await push(deps({ send: second.send, now: () => LATER }))
+    expect(second.mails[0].text).toContain('Platform Engineer')
+    expect(second.mails[0].text).not.toContain('AI Engineer')
+  })
+
+  it('a legacy pushed batch (log-only marks, no per-job pushedAt) never resends', async () => {
+    await pushedWithFailure({ 'AI Engineer': 'german', 'Platform Engineer': 'fail' })
+    const s0 = readState(root)
+    const legacy = s0.jobs.map((j) => {
+      const c = { ...j }
+      delete c.pushedAt
+      delete c.rankedAt
+      return c
+    })
+    writeState({ ...s0, jobs: legacy }, root)
+    await startRank([keyOf('Platform Engineer')], deps({ call: callFor({}), now: () => LATER }))
+    const second = spy()
+    await expect(push(deps({ send: second.send, now: () => LATER }))).resolves.toEqual({ sent: 1 })
+    expect(second.mails[0].text).not.toContain('Software Engineer')
+    expect(second.mails[0].text).not.toContain('AI Engineer')
+  })
+
+  it('markPushed after a retry records only the unpushed results', async () => {
+    await pushedWithFailure()
+    await startRank([keyOf('Platform Engineer')], deps({ call: callFor({}), now: () => LATER }))
+    writeState({ ...readState(root), phase: 'pushing' }, root)
+    expect(markPushed(deps({ now: () => LATER }))).toEqual({ marked: 1 })
+    const s = readState(root)
+    expect(s.phase).toBe('pushed')
+    expect(s.jobs.find((j) => j.title === 'Platform Engineer')!.pushedAt).toBe(LATER.toISOString())
+  })
+})
+
+describe('pushView', () => {
+  it('counts pushable results and marks log-pushed jobs for display', async () => {
+    await scanned(['Software Engineer', 'AI Engineer', 'Platform Engineer'])
+    await startRank('all', deps({ call: fakeCall({ failRank: ['Platform Engineer'] }).call }))
+    writeLog(readLog(root).map((r) => (r.title === 'AI Engineer' ? { ...r, pushedAt: '2026-12-01' } : r)), root)
+    const v = pushView(readState(root), readLog(root))
+    expect(v.pushableCount).toBe(1)
+    expect(v.jobs.find((j) => j.title === 'AI Engineer')!.pushedAt).toBe('2026-12-01')
+    expect(v.jobs.find((j) => j.title === 'Software Engineer')!.pushedAt).toBeUndefined()
   })
 })

@@ -217,7 +217,7 @@ function tryWrite(s: ScanState, root: string): void {
   }
 }
 
-const RANKABLE: Phase[] = ['scanned', 'ranked', 'interrupted']
+const RANKABLE: Phase[] = ['scanned', 'ranked', 'pushed', 'interrupted']
 
 /** Why rank must not start from this on-disk phase (null = may start). */
 export function rankRefusal(phase: Phase): string | null {
@@ -257,7 +257,18 @@ export function startRank(keys: string[] | 'all', deps: Partial<RunnerDeps> = {}
   }
 
   const save = () => writeState(state, d.root)
-  const fallbackPhase = (): Phase => (state.jobs.some((j) => j.rank) ? 'ranked' : 'scanned')
+  // 'ranked' while something is left to push; a batch that was pushed before and has nothing new goes back to 'pushed'.
+  const fallbackPhase = (): Phase => {
+    let log: LogRow[] = []
+    try {
+      log = readLog(d.root)
+    } catch {
+      /* phase is a best effort here */
+    }
+    if (pushableJobs(state.jobs, log).length > 0) return 'ranked'
+    if (state.pushedAt) return 'pushed'
+    return state.jobs.some((j) => j.rank) ? 'ranked' : 'scanned'
+  }
 
   return (async () => {
     try {
@@ -268,7 +279,10 @@ export function startRank(keys: string[] | 'all', deps: Partial<RunnerDeps> = {}
         state.jobs = state.jobs.map((j) => {
           if (j.key !== key) return j
           const next = { ...j, ...patch }
-          if (patch.rank) delete next.rankError
+          if (patch.rank) {
+            delete next.rankError
+            next.rankedAt = d.now().toISOString()
+          }
           return next
         })
       }
@@ -325,18 +339,44 @@ export function startRank(keys: string[] | 'all', deps: Partial<RunnerDeps> = {}
   })()
 }
 
-/** Ranked, not excluded, and not already marked pushed in the log. */
-function pushableJobs(jobs: ScanJob[], log: LogRow[]): ScanJob[] {
+/** Ranked, not excluded, and not already pushed (per job in state, or per row in the log). */
+export function pushableJobs(jobs: ScanJob[], log: LogRow[]): ScanJob[] {
   const done = new Set(log.filter((r) => r.pushedAt).map((r) => dedupeKey(r.company, r.title)))
-  return jobs.filter((j) => j.rank && !j.rankError && !j.rank.excluded && !done.has(dedupeKey(j.company, j.title)))
+  return jobs.filter(
+    (j) => j.rank && !j.rankError && !j.rank.excluded && !j.pushedAt && !done.has(dedupeKey(j.company, j.title)),
+  )
 }
 
-/** Mark `pushed` as sent: log first (the dedupe source of truth), then state. */
-function recordPushed(state: ScanState, pushed: ScanJob[], now: Date, root: string): ScanState {
+/** For the UI: how many results a push would send, and pushed marks filled in from the log for older batches. */
+export function pushView(state: ScanState, log: LogRow[]): { jobs: ScanJob[]; pushableCount: number } {
+  const loggedPush = new Map(log.filter((r) => r.pushedAt).map((r) => [dedupeKey(r.company, r.title), r.pushedAt!]))
+  const jobs = state.jobs.map((j) => {
+    if (j.pushedAt) return j
+    const at = loggedPush.get(dedupeKey(j.company, j.title))
+    return at ? { ...j, pushedAt: at } : j
+  })
+  return { jobs, pushableCount: pushableJobs(state.jobs, log).length }
+}
+
+/** Excluded jobs not yet listed in a mail: after an earlier push, only those ranked since then. */
+function newlyExcluded(state: ScanState): ScanJob[] {
+  return state.jobs.filter(
+    (j) =>
+      j.rank?.excluded &&
+      !j.pushedAt &&
+      (!state.pushedAt || (j.rankedAt !== undefined && j.rankedAt > state.pushedAt)),
+  )
+}
+
+/** Mark `pushed` (+ the excluded lines that went out) as sent: log first (the dedupe source of truth), then state. */
+function recordPushed(state: ScanState, pushed: ScanJob[], listed: ScanJob[], now: Date, root: string): ScanState {
   const date = ymd(now)
+  const iso = now.toISOString()
   const keys = new Set(pushed.map((j) => dedupeKey(j.company, j.title)))
   writeLog(readLog(root).map((r) => (keys.has(dedupeKey(r.company, r.title)) ? { ...r, pushedAt: date } : r)), root)
-  const next: ScanState = { ...state, phase: 'pushed', progress: null, error: null, pushedAt: now.toISOString() }
+  const sent = new Set([...pushed, ...listed].map((j) => j.key))
+  const jobs = state.jobs.map((j) => (sent.has(j.key) ? { ...j, pushedAt: iso } : j))
+  const next: ScanState = { ...state, jobs, phase: 'pushed', progress: null, error: null, pushedAt: iso }
   writeState(next, root)
   return next
 }
@@ -351,12 +391,13 @@ export function push(deps: Partial<RunnerDeps> = {}): Promise<PushResult> {
   claim()
   let state: ScanState
   let pushed: ScanJob[]
+  let listed: ScanJob[]
   try {
     state = readState(d.root)
-    if (state.pushedAt) throw new RefusedError('本批已推送')
     if (state.phase !== 'ranked') throw new RefusedError('没有可推送的排序结果')
     pushed = pushableJobs(state.jobs, readLog(d.root))
     if (pushed.length === 0) throw new RefusedError('没有可推送的岗位')
+    listed = newlyExcluded(state)
     state = { ...state, phase: 'pushing', error: null, progress: { done: 0, total: 1, label: '发送邮件…' } }
     writeState(state, d.root)
   } catch (e) {
@@ -367,9 +408,9 @@ export function push(deps: Partial<RunnerDeps> = {}): Promise<PushResult> {
   return (async () => {
     try {
       const now = d.now()
-      const pushedKeys = new Set(pushed.map((j) => j.key))
-      // Already-pushed jobs stay out of the mail entirely; excluded ones still get their one-line reason.
-      const mailJobs = state.jobs.filter((j) => pushedKeys.has(j.key) || j.rank?.excluded)
+      // Only what hasn't gone out before: new results plus newly excluded one-liners.
+      const mailKeys = new Set([...pushed, ...listed].map((j) => j.key))
+      const mailJobs = state.jobs.filter((j) => mailKeys.has(j.key))
       try {
         await d.send(buildEmail(mailJobs, ymd(now), loadProfilePrompt(d.root).careerGoalsMissing))
       } catch (e) {
@@ -378,7 +419,7 @@ export function push(deps: Partial<RunnerDeps> = {}): Promise<PushResult> {
       }
       // The mail is out: from here on a failure must never be reported as a send failure.
       try {
-        recordPushed(state, pushed, now, d.root)
+        recordPushed(state, pushed, listed, now, d.root)
       } catch (e) {
         return { sent: pushed.length, warning: `邮件已发送，但记录失败: ${errMessage(e)}` }
       }
@@ -398,10 +439,10 @@ export function markPushed(deps: Partial<RunnerDeps> = {}): { marked: number } {
   claim()
   try {
     const state = readState(d.root)
-    if (state.pushedAt) throw new RefusedError('本批已推送')
     if (state.phase !== 'pushing') throw new RefusedError('没有待确认的推送')
     const pushed = pushableJobs(state.jobs, readLog(d.root))
-    recordPushed(state, pushed, d.now(), d.root)
+    if (pushed.length === 0) throw new RefusedError('没有可推送的岗位')
+    recordPushed(state, pushed, newlyExcluded(state), d.now(), d.root)
     return { marked: pushed.length }
   } finally {
     g.__jobScanRunning = false

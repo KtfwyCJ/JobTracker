@@ -1,6 +1,7 @@
 import { loadProfilePrompt } from '../../../_lib/jobScan/config'
 import { missingMailEnv } from '../../../_lib/jobScan/mail'
-import { currentState, isRunning } from '../../../_lib/jobScan/runner'
+import { readLog } from '../../../_lib/jobScan/log'
+import { currentState, isRunning, pushView } from '../../../_lib/jobScan/runner'
 import { EMPTY_STATE, stripDescriptions } from '../../../_lib/jobScan/state'
 
 export const dynamic = 'force-dynamic'
@@ -14,11 +15,13 @@ export async function GET() {
     careerGoalsMissing: loadProfilePrompt().careerGoalsMissing,
   })
   try {
-    return Response.json({ ...stripDescriptions(currentState()), ...extras() }, { headers: NO_STORE })
+    const state = currentState()
+    const { jobs, pushableCount } = pushView(state, readLog())
+    return Response.json({ ...stripDescriptions({ ...state, jobs }), pushableCount, ...extras() }, { headers: NO_STORE })
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e)
     return Response.json(
-      { ...EMPTY_STATE, error: `状态文件损坏: ${message}`, ...extras() },
+      { ...EMPTY_STATE, pushableCount: 0, error: `状态文件损坏: ${message}`, ...extras() },
       { headers: NO_STORE },
     )
   }

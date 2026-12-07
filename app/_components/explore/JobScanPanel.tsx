@@ -19,7 +19,7 @@ import {
   tickSummary,
 } from './jobScanView'
 
-type PanelState = ScanState & { running: boolean; mailMissing: string[]; careerGoalsMissing: boolean }
+type PanelState = ScanState & { running: boolean; mailMissing: string[]; careerGoalsMissing: boolean; pushableCount: number }
 
 const FITS: Fit[] = ['High', 'Medium', 'Low', '?']
 const DEFAULT_FITS: Fit[] = ['High', 'Medium']
@@ -140,7 +140,9 @@ export default function JobScanPanel() {
   const phase = state?.phase ?? 'idle'
   const disabled = busy || running
   const mailMissing = state?.mailMissing ?? []
-  const pushable = groups.ranked.length
+  const pushable = state?.pushableCount ?? 0
+  const pushNoun = state?.pushedAt ? '条新结果' : '条'
+  const canRank = phase === 'scanned' || phase === 'ranked' || phase === 'pushed'
   const unrankedCount = jobs.filter((j) => !j.rank).length
   const interrupted = interruptedNotice(state?.interruptedFrom)
 
@@ -158,8 +160,11 @@ export default function JobScanPanel() {
     setConfirmRankAll(false)
     void post('/api/job-scan/rank', { all: true })
   }
+  function retryFailed() {
+    void post('/api/job-scan/rank', { keys: groups.errored.map((j) => j.key) })
+  }
   function onScanClick() {
-    if (phase === 'ranked') setConfirmScan(true)
+    if (pushable > 0) setConfirmScan(true)
     else startScan()
   }
   function toggleTick(key: string) {
@@ -299,7 +304,7 @@ export default function JobScanPanel() {
 
           {confirmPush && showPushConfirm(phase, pushable) && (
             <div className="flex items-center gap-3 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800">
-              <span>推送这 {pushable} 条到邮箱？</span>
+              <span>推送这 {pushable} {pushNoun}到邮箱？</span>
               <button onClick={push} disabled={disabled || mailMissing.length > 0} className={BTN_PRIMARY}>推送</button>
               <button onClick={() => setConfirmPush(false)} className={BTN_GHOST}>先不推</button>
             </div>
@@ -316,7 +321,12 @@ export default function JobScanPanel() {
                     disabled={disabled || mailMissing.length > 0 || pushable === 0}
                     className={BTN_PRIMARY}
                   >
-                    推送到邮箱
+                    {state?.pushedAt ? `推送 ${pushable} 条新结果` : '推送到邮箱'}
+                  </button>
+                )}
+                {groups.errored.length > 0 && canRank && (
+                  <button onClick={retryFailed} disabled={disabled} className={BTN_GHOST}>
+                    重试失败 ({groups.errored.length})
                   </button>
                 )}
                 {phase === 'pushed' && <span className="text-sm text-green-700">已推送 ✓</span>}
@@ -452,6 +462,7 @@ function RankedRow({ job, now, open, onToggle }: { job: ScanJob; now: Date; open
         <button onClick={onToggle} className="min-w-0 flex-1 truncate text-left text-zinc-900 hover:underline" aria-expanded={open}>
           {job.title} · {job.company}
         </button>
+        {job.pushedAt && <span className="text-xs text-green-700">已推送</span>}
         <PostedAt iso={job.postedAt} now={now} />
         <a href={job.url} target="_blank" rel="noreferrer" className="text-zinc-400 hover:text-zinc-900" aria-label="打开链接">↗</a>
       </div>

@@ -49,6 +49,10 @@ export interface ScanJob {
   preferred: boolean
   rank?: RankResult
   rankError?: string
+  /** ISO time this job's rank was set (used to tell new exclusions from already-mailed ones). */
+  rankedAt?: string
+  /** ISO time this job went out in a push mail (as a result or as an excluded line). */
+  pushedAt?: string
 }
 
 export interface SourceStatusEntry {
