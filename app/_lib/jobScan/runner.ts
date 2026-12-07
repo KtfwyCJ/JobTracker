@@ -12,6 +12,7 @@ import { verifyGermanTechJobs } from './sources/germantechjobs'
 import { verifyLinkedIn } from './sources/linkedin'
 import { verifyArbeitnow } from './sources/arbeitnow'
 import { verifyFreehire } from './sources/freehire'
+import { verifyStepStone } from './sources/stepstone'
 import { isGermanText } from './lang'
 import { EMPTY_STATE, readState, writeState } from './state'
 import { isTargetLocation } from './targetLocation'
@@ -185,8 +186,15 @@ export function startScan(opts: { days?: number; since?: string } = {}, deps: Pa
           save()
         },
       })
+      // StepStone results carry no JD: read it from each job page so German ads can be dropped.
+      const ssChecked = await verifyStepStone(liChecked, d.fetch, {
+        onProgress: (done, total) => {
+          state.progress = { done, total, label: 'Reading StepStone job ads…' }
+          save()
+        },
+      })
       // A JD written in German almost always requires German: drop it before paying for triage.
-      const fresh = liChecked.filter((j) => !(j.description && isGermanText(j.description)))
+      const fresh = ssChecked.filter((j) => !(j.description && isGermanText(j.description)))
 
       const triageLabel = 'Triaging titles…'
       state.progress = { done: 0, total: Math.ceil(fresh.length / TRIAGE_BATCH_SIZE), label: triageLabel }

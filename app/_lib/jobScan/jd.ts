@@ -111,6 +111,21 @@ const get = (f: Fetch, url: string, headers: Record<string, string> = {}) =>
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   })
 
+/** A job page's JD (JSON-LD description, else visible text); 'blocked' on 403/429. */
+export async function fetchPageJd(url: string, f: Fetch): Promise<{ status: 'ok' | 'blocked' | 'error'; text: string | null }> {
+  if (!url) return { status: 'error', text: null }
+  try {
+    const res = await get(f, url)
+    if (res.status === 403 || res.status === 429) return { status: 'blocked', text: null }
+    if (!res.ok) return { status: 'error', text: null }
+    const body = await res.text()
+    const text = jsonLdDescription(body) ?? htmlToText(body)
+    return { status: 'ok', text: text.length >= MIN_JD_CHARS ? text : null }
+  } catch {
+    return { status: 'error', text: null }
+  }
+}
+
 async function genericJd(url: string, f: Fetch): Promise<string | null> {
   if (!url) return null
   try {

@@ -1,4 +1,5 @@
 import type { ScanConfig } from '../config'
+import { fetchPageJd } from '../jd'
 import { pLimit } from '../limit'
 import type { RawScanJob } from '../types'
 import { BROWSER_UA } from '../../jobSearch'
@@ -130,4 +131,36 @@ export async function searchStepStone(cfg: ScanConfig, f: Fetch = fetch): Promis
   if (first) await searchQuery(first)
   if (!blocked) await Promise.all(rest.map((q) => limit(() => searchQuery(q))))
   return summarize('stepstone', jobs, okCount, blocked, lastError)
+}
+
+/**
+ * StepStone search results carry no JD. For StepStone candidates only, read each job page's JD
+ * (JSON-LD) so the scan can drop German-language ads before paying for triage, and ranking needs
+ * no second fetch. Stops at the first 403/429; unread jobs are kept unchanged.
+ */
+export async function verifyStepStone<T extends { source: string; url: string; description?: string }>(
+  jobs: T[],
+  f: Fetch,
+  opts: { concurrency?: number; onProgress?: (done: number, total: number) => void } = {},
+): Promise<T[]> {
+  const targets = jobs.filter((j) => j.source === 'stepstone' && !j.description)
+  const limit = pLimit(opts.concurrency ?? 3)
+  const read = new Map<T, string>()
+  let blocked = false
+  let done = 0
+  await Promise.all(
+    targets.map((j) =>
+      limit(async () => {
+        if (blocked) return
+        const page = await fetchPageJd(j.url, f)
+        if (page.status === 'blocked') blocked = true
+        else if (page.text) read.set(j, page.text)
+        opts.onProgress?.(++done, targets.length)
+      }),
+    ),
+  )
+  return jobs.map((j) => {
+    const text = read.get(j)
+    return text ? { ...j, description: text } : j
+  })
 }

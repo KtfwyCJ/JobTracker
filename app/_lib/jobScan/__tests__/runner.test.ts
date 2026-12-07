@@ -667,6 +667,20 @@ describe('scan window', () => {
     expect(s.jobs[0].description).toContain('x x')
   })
 
+  it('drops StepStone jobs whose JD (read at scan time) is in German', async () => {
+    const de = 'Wir suchen dich als Software Engineer. Du entwickelst mit uns moderne Anwendungen für unsere Kunden und bist verantwortlich für die Weiterentwicklung unserer Plattform. Das bringst du mit: Erfahrung mit TypeScript, sehr gute Deutschkenntnisse und eine strukturierte Arbeitsweise. Wir bieten dir flexible Arbeitszeiten.'
+    const en = 'We are looking for a Software Engineer to join our team. You will build modern applications for our customers and work closely with the product team. What you bring: experience with TypeScript and React, a structured way of working, and the will to learn. We offer flexible working hours.'
+    const page = (d: string) => `<script type="application/ld+json">${JSON.stringify({ '@type': 'JobPosting', description: d })}</script>`
+    const f = (async (u: string) => new Response(page(u.endsWith('/de') ? de : en))) as unknown as typeof fetch
+    await startScan({}, deps({ fetch: f, sources: { stepstone: ok('stepstone', [
+      raw({ source: 'stepstone', sourceId: '1', title: 'German Software Engineer', company: 'A', url: 'https://ss/de', description: undefined }),
+      raw({ source: 'stepstone', sourceId: '2', title: 'English Software Engineer', company: 'B', url: 'https://ss/en', description: undefined }),
+    ]) } }))
+    const s = readState(root)
+    expect(s.jobs.map((j) => j.title)).toEqual(['English Software Engineer'])
+    expect(s.jobs[0].description).toContain('We are looking for')
+  })
+
   it('EMPTY_STATE remembers 14 days', () => {
     expect(EMPTY_STATE.scanDays).toBe(14)
     expect(EMPTY_STATE.scanSince).toBeNull()
