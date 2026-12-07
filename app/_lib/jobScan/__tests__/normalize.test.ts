@@ -6,6 +6,7 @@ import {
   matchesDirection,
   isPreferredLocation,
   mergeDuplicates,
+  dedupeKey,
 } from '../normalize'
 import { DEFAULT_CONFIG } from '../config'
 import type { RawScanJob } from '../types'
@@ -106,5 +107,31 @@ describe('normalize', () => {
     expect(out[0].source).toBe('linkedin')
     expect(out[0].description).toBe('jd')
     expect(out[0].preferred).toBe(true)
+  })
+})
+
+describe('dedupeKey with the company repeated in the title', () => {
+  const base = dedupeKey('Hygi.de GmbH & Co. KG', 'Senior Software Engineer AI Initiatives (m/w/d)')
+
+  it('ignores a trailing company name after a separator', () => {
+    for (const t of [
+      'Senior Software Engineer AI Initiatives (m/w/d) - hygi.de GmbH & Co. KG',
+      'Senior Software Engineer AI Initiatives (m/w/d) – Hygi.de',
+      'Senior Software Engineer AI Initiatives (m/w/d) | hygi.de GmbH',
+      'Senior Software Engineer AI Initiatives (m/w/d) @ Hygi.de',
+      'Senior Software Engineer AI Initiatives (m/w/d) at hygi.de',
+      'Senior Software Engineer AI Initiatives (m/w/d) bei hygi.de GmbH & Co. KG',
+    ]) {
+      expect(dedupeKey('Hygi.de GmbH & Co. KG', t), t).toBe(base)
+    }
+  })
+
+  it('keeps a trailing part that is not the company', () => {
+    expect(dedupeKey('Cloover', 'Senior Software Engineer - Energy')).not.toBe(dedupeKey('Cloover', 'Senior Software Engineer'))
+    expect(dedupeKey('Bjak', 'Product Engineer - AI Finance')).not.toBe(dedupeKey('Bjak', 'Product Engineer - AI Stockbroking'))
+  })
+
+  it('never strips the whole title', () => {
+    expect(dedupeKey('Acme', 'Acme')).toBe('acme|acme')
   })
 })

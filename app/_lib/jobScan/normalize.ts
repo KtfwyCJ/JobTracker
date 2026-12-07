@@ -66,8 +66,22 @@ export function normalizeCompany(s: string): string {
   return name.replace(/[,\s]+/g, ' ').trim()
 }
 
+const TITLE_COMPANY_SEP = /\s+(?:[-–—|@]|at|bei)\s+/gi
+
+/** Drop a trailing "<sep> <company>" from a title ("Engineer (m/w/d) - Acme GmbH" → "Engineer (m/w/d)"). */
+export function stripCompanyFromTitle(title: string, company: string): string {
+  const target = normalizeCompany(company)
+  if (!target) return title
+  const cuts = [...title.matchAll(TITLE_COMPANY_SEP)].reverse()
+  for (const m of cuts) {
+    const head = title.slice(0, m.index).trim()
+    if (head && normalizeCompany(title.slice(m.index! + m[0].length)) === target) return head
+  }
+  return title
+}
+
 export function dedupeKey(company: string, title: string): string {
-  return `${normalizeCompany(company)}|${normalizeTitle(title)}`
+  return `${normalizeCompany(company)}|${normalizeTitle(stripCompanyFromTitle(title, company))}`
 }
 
 export function isGermanTitle(title: string): boolean {
