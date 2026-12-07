@@ -1,0 +1,78 @@
+import type { RawScanJob, ScanJob } from './types'
+
+const GENDER_SUFFIX = /\(\s*(?:[mwfdx]\s*[/|]\s*)+[mwfdx]\s*\)|\(\s*all\s+genders?\s*\)/gi
+const LEGAL_SUFFIX = /\b(?:gmbh\s*&\s*co\.?\s*kg|gmbh|ag|se|kg|inc\.?|ltd\.?|llc|corp\.?)(?=\s|,|$)/gi
+
+const GERMAN_WORDS = [
+  'entwickler', 'softwareentwickler', 'ingenieur', 'werkstudent', 'praktikum', 'praktikant',
+  'ausbildung', 'fachinformatiker', 'berater', 'leiter', 'mitarbeiter', 'referent',
+  'sachbearbeiter', 'informatiker', 'duales studium',
+]
+
+const BW_CITIES = [
+  'stuttgart', 'karlsruhe', 'mannheim', 'heidelberg', 'freiburg', 'ulm', 'walldorf',
+  'heilbronn', 'pforzheim', 'reutlingen', 'tübingen', 'konstanz',
+  'baden-württemberg', 'baden-wurttemberg',
+]
+const PREFERRED = ['berlin', 'munich', 'münchen', ...BW_CITIES]
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Whole-word/phrase match (case-insensitive); letters and digits are the word characters. */
+function hasWord(text: string, word: string): boolean {
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(word)}(?![\\p{L}\\p{N}])`, 'iu').test(text)
+}
+
+export function normalizeTitle(s: string): string {
+  return s.replace(GENDER_SUFFIX, ' ').replace(/\s+/g, ' ').trim().toLowerCase()
+}
+
+export function normalizeCompany(s: string): string {
+  return s.toLowerCase().replace(LEGAL_SUFFIX, ' ').replace(/[,\s]+/g, ' ').trim()
+}
+
+export function dedupeKey(company: string, title: string): string {
+  return `${normalizeCompany(company)}|${normalizeTitle(title)}`
+}
+
+export function isGermanTitle(title: string): boolean {
+  const lower = title.toLowerCase()
+  if (GERMAN_WORDS.some((w) => lower.includes(w))) return true
+  // Umlauts only count in the role part; a trailing ", München" is a location, not German prose.
+  return /[äöüß]/.test(lower.split(',')[0])
+}
+
+export function matchesDirection(title: string, directionWords: string[]): boolean {
+  return directionWords.some((w) => hasWord(title, w))
+}
+
+export function isPreferredLocation(loc: string): boolean {
+  return PREFERRED.some((c) => hasWord(loc, c))
+}
+
+export function mergeDuplicates(raw: RawScanJob[]): Omit<ScanJob, 'fit' | 'selected'>[] {
+  const byKey = new Map<string, Omit<ScanJob, 'fit' | 'selected'>>()
+  for (const r of raw) {
+    const key = dedupeKey(r.company, r.title)
+    const existing = byKey.get(key)
+    if (!existing) {
+      byKey.set(key, {
+        key,
+        title: r.title,
+        company: r.company,
+        locations: r.location ? [r.location] : [],
+        url: r.url,
+        source: r.source,
+        sourceId: r.sourceId,
+        postedAt: r.postedAt,
+        description: r.description || undefined,
+        preferred: isPreferredLocation(r.location),
+      })
+      continue
+    }
+    if (r.location && !existing.locations.includes(r.location)) existing.locations.push(r.location)
+    if (!existing.description && r.description) existing.description = r.description
+    if (isPreferredLocation(r.location)) existing.preferred = true
+  }
+  return [...byKey.values()]
+}

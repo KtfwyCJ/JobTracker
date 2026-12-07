@@ -1,0 +1,70 @@
+export type ScanSource = 'linkedin' | 'freehire' | 'arbeitsagentur' | 'arbeitnow'
+export type Fit = 'High' | 'Medium' | 'Low' | '?'
+export type Gate = 'PASS' | 'FLAG' | 'FAIL'
+export type Grade = 'Strong Fit' | 'Good Fit' | 'Moderate Fit' | 'Weak Fit' | 'Poor Fit'
+
+export interface RawScanJob {
+  source: ScanSource
+  sourceId: string
+  title: string
+  company: string
+  location: string
+  url: string
+  postedAt: string
+  description?: string
+}
+
+export interface RankResult {
+  eligibility: { verdict: 'PASS' | 'FAIL' | 'UNVERIFIED'; quote: string }
+  language: { verdict: Gate; quote: string }
+  location: { verdict: Gate; note: string }
+  technical: number
+  experience: number
+  career: number
+  strengths: string[]
+  gaps: string[]
+  deadline: string | null
+  total: number
+  grade: Grade
+  excluded: boolean
+  excludedReason: string | null
+  flagged: boolean
+  urgent: boolean
+}
+
+export interface ScanJob {
+  key: string
+  title: string
+  company: string
+  locations: string[]
+  url: string
+  source: ScanSource
+  sourceId: string
+  postedAt: string
+  description?: string
+  fit: Fit
+  selected: boolean
+  preferred: boolean
+  rank?: RankResult
+  rankError?: string
+}
+
+export interface SourceStatusEntry {
+  source: ScanSource
+  status: 'ok' | 'blocked' | 'error'
+  count: number
+  error?: string
+}
+
+export type Phase = 'idle' | 'scanning' | 'scanned' | 'ranking' | 'ranked' | 'pushing' | 'pushed' | 'interrupted'
+
+export interface ScanState {
+  batchId: string | null
+  scannedAt: string | null
+  phase: Phase
+  progress: { done: number; total: number; label: string } | null
+  sources: SourceStatusEntry[]
+  jobs: ScanJob[]
+  pushedAt: string | null
+  error: string | null
+}
