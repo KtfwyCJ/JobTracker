@@ -88,3 +88,11 @@ export async function resolveCompanyAts(
     companies.map((c) => [c.name, overrides[c.name] ?? cache[c.name] ?? null])
   )
 }
+
+/**
+ * Synchronous, cache-only lookup: reads company-providers.json (wins) and
+ * company-ats-cache.json. Never triggers detection or any network call.
+ */
+export function cachedCompanyAts(companyName: string): AtsMapping | null {
+  return loadOverrides()[companyName] ?? loadCache()[companyName] ?? null
+}

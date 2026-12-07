@@ -5,6 +5,9 @@ const SOURCE_LABELS: Record<ScanSource, string> = {
   freehire: 'freehire',
   arbeitsagentur: 'BA',
   arbeitnow: 'Arbeitnow',
+  directory: '公司官网',
+  workable: 'Workable',
+  germantechjobs: 'GermanTechJobs',
 }
 
 export function sourceLabel(source: ScanSource): string {

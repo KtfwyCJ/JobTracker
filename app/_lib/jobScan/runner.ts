@@ -44,6 +44,9 @@ const SOURCE_LABELS: Record<ScanSource, string> = {
   freehire: 'Freehire',
   arbeitsagentur: 'Arbeitsagentur',
   arbeitnow: 'Arbeitnow',
+  directory: '公司官网',
+  workable: 'Workable',
+  germantechjobs: 'GermanTechJobs',
 }
 const FIT_ORDER: Record<Fit, number> = { High: 0, Medium: 1, '?': 2, Low: 3 }
 const RANK_CONCURRENCY = 3
