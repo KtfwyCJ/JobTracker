@@ -219,6 +219,11 @@ function tryWrite(s: ScanState, root: string): void {
 
 const RANKABLE: Phase[] = ['scanned', 'ranked', 'pushed', 'interrupted']
 
+/** Phases a rank may start from (the rank route and startRank share this). */
+export function canRankPhase(phase: Phase): boolean {
+  return RANKABLE.includes(phase)
+}
+
 /** Why rank must not start from this on-disk phase (null = may start). */
 export function rankRefusal(phase: Phase): string | null {
   if (phase === 'scanning') return '上次扫描被中断，请重新扫描'

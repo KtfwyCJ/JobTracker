@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { CallModel } from '../../resume/llm'
 import { readLog, writeLog, type LogRow } from '../log'
-import { BusyError, RefusedError, currentState, markPushed, push, pushView, startRank, startScan, __resetRunnerForTests, type RunnerDeps } from '../runner'
+import { BusyError, RefusedError, canRankPhase, currentState, markPushed, push, pushView, startRank, startScan, __resetRunnerForTests, type RunnerDeps } from '../runner'
 import { EMPTY_STATE, readState, stripDescriptions, writeState } from '../state'
 import type { SourceResult } from '../sources'
 import type { RawScanJob, ScanJob, ScanSource, ScanState } from '../types'
@@ -695,5 +695,12 @@ describe('pushView', () => {
     expect(v.pushableCount).toBe(1)
     expect(v.jobs.find((j) => j.title === 'AI Engineer')!.pushedAt).toBe('2026-12-01')
     expect(v.jobs.find((j) => j.title === 'Software Engineer')!.pushedAt).toBeUndefined()
+  })
+})
+
+describe('canRankPhase', () => {
+  it('allows ranking from scanned, ranked, pushed and interrupted only', () => {
+    for (const p of ['scanned', 'ranked', 'pushed', 'interrupted'] as const) expect(canRankPhase(p), p).toBe(true)
+    for (const p of ['idle', 'scanning', 'ranking', 'pushing'] as const) expect(canRankPhase(p), p).toBe(false)
   })
 })

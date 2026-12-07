@@ -11,7 +11,7 @@ export async function POST() {
   } catch (e) {
     return Response.json({ error: `状态文件损坏: ${e instanceof Error ? e.message : String(e)}` }, { status: 500 })
   }
-  if (state.pushedAt) return Response.json({ error: '本批已推送' }, { status: 400 })
+  // Per-job push tracking (in push()) decides what is new; a batch pushed before may be pushed again.
   if (state.phase !== 'ranked') {
     return Response.json({ error: '没有可推送的排序结果' }, { status: 400 })
   }
