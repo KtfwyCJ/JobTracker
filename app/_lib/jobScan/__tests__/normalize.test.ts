@@ -7,9 +7,10 @@ import {
   isPreferredLocation,
   mergeDuplicates,
 } from '../normalize'
+import { DEFAULT_CONFIG } from '../config'
 import type { RawScanJob } from '../types'
 
-const DIRECTION = ['software', 'frontend', 'front-end', 'front end', 'full stack', 'full-stack', 'fullstack', 'platform', 'ai', 'ml', 'machine learning', 'agent', 'react', 'typescript', 'llm', 'developer productivity']
+const DIRECTION = DEFAULT_CONFIG.directionWords
 
 describe('normalize', () => {
   it('normalizeTitle strips gender suffixes', () => {
