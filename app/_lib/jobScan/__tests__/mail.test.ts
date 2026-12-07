@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildEmail, missingMailEnv } from '../mail'
+import { buildEmail, gradeEmoji, missingMailEnv } from '../mail'
 import type { Grade, RankResult, ScanJob } from '../types'
 
 function rank(over: Partial<RankResult> = {}): RankResult {
@@ -127,7 +127,9 @@ describe('buildEmail summary table', () => {
     const { html } = buildEmail(jobs, '2026-12-07', false)
     const table = html.slice(html.indexOf('<table'), html.indexOf('</table>'))
     expect(html.indexOf('<table')).toBeGreaterThan(-1)
-    for (const h of ['岗位', '公司', '链接']) expect(table).toContain(h)
+    for (const h of ['匹配', '岗位', '公司', '链接']) expect(table).toContain(h)
+    expect(table).toContain('✅ Strong Fit')
+    expect(table).toContain('🟠 Weak Fit')
     expect(table.indexOf('High')).toBeLessThan(table.indexOf('Low'))
     expect(table).toContain('Alpha AG')
     expect(table).toContain('href="https://example.com/High"')
@@ -140,8 +142,8 @@ describe('buildEmail summary table', () => {
     const { text } = buildEmail(jobs, '2026-12-07', false)
     const lines = text.split('\n')
     const first = lines.findIndex((l) => l.startsWith('1. '))
-    expect(lines[first]).toBe('1. High — Alpha AG — https://example.com/High')
-    expect(lines[first + 1]).toBe('2. Low — Beta GmbH — https://example.com/Low')
+    expect(lines[first]).toBe('1. ✅ Strong Fit · High — Alpha AG — https://example.com/High')
+    expect(lines[first + 1]).toBe('2. 🟠 Weak Fit · Low — Beta GmbH — https://example.com/Low')
     expect(first).toBeLessThan(lines.findIndex((l) => l.startsWith('[92]')))
   })
 
@@ -155,5 +157,15 @@ describe('buildEmail summary table', () => {
   it('has no table when there are no results', () => {
     const { html } = buildEmail([jobs[2]], '2026-12-07', false)
     expect(html).not.toContain('<table')
+  })
+})
+
+describe('gradeEmoji', () => {
+  it('maps every grade to its emoji', () => {
+    expect(gradeEmoji('Strong Fit')).toBe('✅')
+    expect(gradeEmoji('Good Fit')).toBe('👍')
+    expect(gradeEmoji('Moderate Fit')).toBe('🟡')
+    expect(gradeEmoji('Weak Fit')).toBe('🟠')
+    expect(gradeEmoji('Poor Fit')).toBe('❌')
   })
 })

@@ -1,7 +1,7 @@
 import nodemailer from 'nodemailer'
 import { formatLocations } from './log'
 import { sortRanked } from './rank'
-import type { ScanJob } from './types'
+import type { Grade, ScanJob } from './types'
 
 const ENV_NAMES = ['GMAIL_USER', 'GMAIL_APP_PASSWORD', 'JOB_SCAN_MAIL_TO'] as const
 
@@ -16,6 +16,18 @@ const esc = (s: string) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;')
+
+const GRADE_EMOJI: Record<Grade, string> = {
+  'Strong Fit': '✅',
+  'Good Fit': '👍',
+  'Moderate Fit': '🟡',
+  'Weak Fit': '🟠',
+  'Poor Fit': '❌',
+}
+
+export function gradeEmoji(grade: Grade): string {
+  return GRADE_EMOJI[grade]
+}
 
 const WARNING = '职业目标未填写，职业方向分数参考性低'
 
@@ -60,15 +72,17 @@ export function buildEmail(
   }
 
   if (main.length) {
-    main.forEach((j, i) => text.push(`${i + 1}. ${j.title} — ${j.company} — ${j.url}`))
+    const fit = (j: ScanJob) => `${gradeEmoji(j.rank!.grade)} ${j.rank!.grade}`
+    main.forEach((j, i) => text.push(`${i + 1}. ${fit(j)} · ${j.title} — ${j.company} — ${j.url}`))
     text.push('')
     const th = 'text-align:left;padding:6px 8px;border-bottom:2px solid #ddd;background:#f6f6f6'
     const td = 'padding:6px 8px;border-bottom:1px solid #eee;vertical-align:top'
     html.push('<table style="border-collapse:collapse;width:100%;margin:0 0 16px">')
-    html.push(`<tr><th style="${th}">#</th><th style="${th}">岗位</th><th style="${th}">公司</th><th style="${th}">链接</th></tr>`)
+    html.push(`<tr><th style="${th}">#</th><th style="${th}">匹配</th><th style="${th}">岗位</th><th style="${th}">公司</th><th style="${th}">链接</th></tr>`)
     main.forEach((j, i) => {
       html.push(
-        `<tr><td style="${td};color:#888">${i + 1}</td><td style="${td}">${esc(j.title)}</td>` +
+        `<tr><td style="${td};color:#888">${i + 1}</td><td style="${td};white-space:nowrap">${esc(fit(j))}</td>` +
+          `<td style="${td}">${esc(j.title)}</td>` +
           `<td style="${td}">${esc(j.company)}</td><td style="${td}"><a href="${esc(j.url)}">打开</a></td></tr>`,
       )
     })
