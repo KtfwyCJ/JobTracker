@@ -8,6 +8,7 @@ const SOURCE_LABELS: Record<ScanSource, string> = {
   directory: 'Company sites',
   workable: 'Workable',
   germantechjobs: 'GermanTechJobs',
+  stepstone: 'StepStone',
 }
 
 export function sourceLabel(source: ScanSource): string {

@@ -52,6 +52,7 @@ const SOURCE_LABELS: Record<ScanSource, string> = {
   directory: 'Company sites',
   workable: 'Workable',
   germantechjobs: 'GermanTechJobs',
+  stepstone: 'StepStone',
 }
 const FIT_ORDER: Record<Fit, number> = { High: 0, Medium: 1, '?': 2, Low: 3 }
 const RANK_CONCURRENCY = 3

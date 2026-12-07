@@ -133,9 +133,9 @@ describe('searchGermanTechJobs', () => {
 })
 
 describe('registration and JD', () => {
-  it('registers both sources', () => {
-    expect(SOURCES.workable).toBe(searchWorkable)
-    expect(SOURCES.germantechjobs).toBe(searchGermanTechJobs)
+  it('Workable and GermanTechJobs are no longer scanned', () => {
+    expect(SOURCES.workable).toBeUndefined()
+    expect(SOURCES.germantechjobs).toBeUndefined()
   })
 
   it('Workable description is used directly (>=200 chars), GTJ goes through the URL fetch', async () => {

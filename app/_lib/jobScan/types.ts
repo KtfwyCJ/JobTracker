@@ -1,4 +1,4 @@
-export type ScanSource = 'linkedin' | 'freehire' | 'arbeitsagentur' | 'arbeitnow' | 'directory' | 'workable' | 'germantechjobs'
+export type ScanSource = 'linkedin' | 'freehire' | 'arbeitsagentur' | 'arbeitnow' | 'directory' | 'workable' | 'germantechjobs' | 'stepstone'
 export type Fit = 'High' | 'Medium' | 'Low' | '?'
 export type Gate = 'PASS' | 'FLAG' | 'FAIL'
 export type Grade = 'Strong Fit' | 'Good Fit' | 'Moderate Fit' | 'Weak Fit' | 'Poor Fit'
