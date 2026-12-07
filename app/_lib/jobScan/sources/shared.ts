@@ -34,3 +34,5 @@ export function summarize(
   if (blocked) return { jobs, status: { source, status: 'blocked', count: 0, error: lastError || undefined } }
   return { jobs, status: { source, status: 'error', count: 0, error: lastError || 'no response' } }
 }
+
+export const FETCH_TIMEOUT_MS = 10_000

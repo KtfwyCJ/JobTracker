@@ -1,7 +1,7 @@
 import { locationMatchesCountry } from '../../location'
 import type { ScanConfig } from '../config'
 import type { RawScanJob } from '../types'
-import { errMessage, HttpError, isoOrEmpty, summarize, type Fetch, type SourceResult } from './shared'
+import { errMessage, FETCH_TIMEOUT_MS, HttpError, isoOrEmpty, summarize, type Fetch, type SourceResult } from './shared'
 
 interface ArbeitnowJob {
   slug?: string
@@ -26,7 +26,7 @@ export async function searchArbeitnow(cfg: ScanConfig, f: Fetch = fetch): Promis
     try {
       const res = await f(`https://www.arbeitnow.com/api/job-board-api?page=${page}`, {
         headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       })
       if (!res.ok) {
         if (res.status === 403 || res.status === 429) blocked = true

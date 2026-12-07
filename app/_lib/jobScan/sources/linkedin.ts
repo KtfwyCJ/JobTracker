@@ -2,7 +2,7 @@ import { BROWSER_UA, parseLinkedInHTML } from '../../jobSearch'
 import type { ScanConfig } from '../config'
 import type { RawScanJob } from '../types'
 import { pLimit } from '../limit'
-import { errMessage, HttpError, summarize, type Fetch, type SourceResult } from './shared'
+import { errMessage, FETCH_TIMEOUT_MS, HttpError, summarize, type Fetch, type SourceResult } from './shared'
 
 const SEARCH_URL = 'https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search'
 
@@ -31,7 +31,7 @@ export async function searchLinkedIn(cfg: ScanConfig, f: Fetch = fetch): Promise
       })
       const res = await f(`${SEARCH_URL}?${params}`, {
         headers: { 'User-Agent': BROWSER_UA, Accept: 'text/html' },
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       })
       if (res.status === 429) {
         blocked = true

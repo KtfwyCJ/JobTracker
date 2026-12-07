@@ -1,7 +1,7 @@
 import { BROWSER_UA, decodeEntities } from '../jobSearch'
 import type { ScanJob } from './types'
 import { ARBEITSAGENTUR_BASE, ARBEITSAGENTUR_HEADERS } from './sources/arbeitsagentur'
-import type { Fetch } from './sources/shared'
+import { FETCH_TIMEOUT_MS, type Fetch } from './sources/shared'
 
 const MIN_JD_CHARS = 200
 
@@ -55,7 +55,7 @@ export function jsonLdDescription(html: string): string | null {
 const get = (f: Fetch, url: string, headers: Record<string, string> = {}) =>
   f(url, {
     headers: { 'User-Agent': BROWSER_UA, Accept: 'text/html,application/json', ...headers },
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   })
 
 async function genericJd(url: string, f: Fetch): Promise<string | null> {

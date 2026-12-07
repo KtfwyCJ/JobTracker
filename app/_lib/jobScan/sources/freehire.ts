@@ -1,7 +1,7 @@
 import type { ScanConfig } from '../config'
 import type { RawScanJob } from '../types'
 import { pLimit } from '../limit'
-import { errMessage, HttpError, isoOrEmpty, summarize, type Fetch, type SourceResult } from './shared'
+import { errMessage, FETCH_TIMEOUT_MS, HttpError, isoOrEmpty, summarize, type Fetch, type SourceResult } from './shared'
 
 interface FreehireJob {
   public_slug?: string
@@ -38,7 +38,7 @@ export async function searchFreehire(cfg: ScanConfig, f: Fetch = fetch): Promise
           })
           const res = await f(`${base}/api/v1/agent/jobs/search?${params}`, {
             headers: { Accept: 'application/json' },
-            signal: AbortSignal.timeout(15000),
+            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
           })
           if (!res.ok) {
             if (res.status === 403 || res.status === 429) blocked = true

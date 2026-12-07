@@ -1,7 +1,7 @@
 import type { ScanConfig } from '../config'
 import type { RawScanJob } from '../types'
 import { pLimit } from '../limit'
-import { errMessage, HttpError, isoOrEmpty, summarize, type Fetch, type SourceResult } from './shared'
+import { errMessage, FETCH_TIMEOUT_MS, HttpError, isoOrEmpty, summarize, type Fetch, type SourceResult } from './shared'
 
 export const ARBEITSAGENTUR_BASE = 'https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4'
 export const ARBEITSAGENTUR_HEADERS = { 'X-API-Key': 'jobboerse-jobsuche', Accept: 'application/json' }
@@ -35,7 +35,7 @@ export async function searchArbeitsagentur(cfg: ScanConfig, f: Fetch = fetch): P
           })
           const res = await f(`${ARBEITSAGENTUR_BASE}/jobs?${params}`, {
             headers: ARBEITSAGENTUR_HEADERS,
-            signal: AbortSignal.timeout(15000),
+            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
           })
           if (!res.ok) {
             if (res.status === 403 || res.status === 429) blocked = true
