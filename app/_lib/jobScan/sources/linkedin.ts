@@ -7,11 +7,12 @@ import { errMessage, FETCH_TIMEOUT_MS, HttpError, summarize, type Fetch, type So
 const SEARCH_URL = 'https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search'
 
 export async function searchLinkedIn(cfg: ScanConfig, f: Fetch = fetch): Promise<SourceResult> {
-  // Nationwide gets two pages, each preferred city one: ~11 x (2 + 7) requests.
+  // Nationwide gets two pages, each preferred city and Luxembourg one: ~11 x (2 + 7 + 1) requests.
   const targets: Array<{ location: string; start: number }> = [
     { location: cfg.nationwideLocation, start: 0 },
     { location: cfg.nationwideLocation, start: 25 },
     ...cfg.preferredLocations.map((l) => ({ location: `${l}, Germany`, start: 0 })),
+    { location: 'Luxembourg', start: 0 },
   ]
   const requests = cfg.queries.flatMap((q) => targets.map((t) => ({ q, ...t })))
 

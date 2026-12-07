@@ -47,9 +47,9 @@ function systemPrompt(profile: string): string {
   return `You assess how well a job fits a candidate, from the job description (JD) and the candidate profile below.
 
 Gates (quote the JD where possible):
-- eligibility: PASS / FAIL / UNVERIFIED. FAIL if the JD requires work authorization or citizenship the candidate lacks; UNVERIFIED if the JD does not say.
+- eligibility: PASS / FAIL / UNVERIFIED. FAIL if the JD requires work authorization or citizenship the candidate lacks; UNVERIFIED if the JD does not say. The candidate holds a German §16b residence permit, which does not automatically cover work in Luxembourg: Luxembourg postings that do not address work authorization → UNVERIFIED (never FAIL on silence).
 - language: PASS / FLAG / FAIL. German required as a job condition above A2 (e.g. "fließend Deutsch", "German C1", "sehr gute Deutschkenntnisse") → language FAIL. "German is a plus / nice to have" → PASS. FLAG for ambiguous cases.
-- location: PASS / FLAG / FAIL against the candidate's location preferences; FLAG when unclear or partly remote.
+- location: PASS / FLAG / FAIL. Germany (incl. Remote-DE) or Luxembourg → PASS; any other country → FAIL; frequent international travel required → FLAG.
 
 Scores, each 0-100:
 - technical: overlap between the required tech stack and the candidate's skills.

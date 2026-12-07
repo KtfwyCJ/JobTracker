@@ -36,6 +36,7 @@ export async function searchFreehire(cfg: ScanConfig, f: Fetch = fetch): Promise
             posted_within_days: String(cfg.days),
             countries: 'DE',
           })
+          params.append('countries', 'LU')
           const res = await f(`${base}/api/v1/agent/jobs/search?${params}`, {
             headers: { Accept: 'application/json' },
             signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),

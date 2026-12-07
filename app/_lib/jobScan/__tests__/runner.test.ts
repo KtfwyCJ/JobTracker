@@ -146,11 +146,14 @@ describe('startScan', () => {
           raw({ title: 'Sales Manager', company: 'B' }),
           raw({ title: 'Software Engineer', company: 'C', location: 'Vienna, Austria' }),
           raw({ title: 'Software Engineer', company: 'D' }),
+          raw({ title: 'Software Engineer', company: 'E', location: 'Zürich' }),
+          raw({ title: 'Software Engineer', company: 'F', location: 'Remote' }),
+          raw({ title: 'Software Engineer', company: 'G', location: 'Luxembourg' }),
         ]),
       },
     }))
-    expect(readState(root).jobs.map((j) => j.company)).toEqual(['D'])
-    expect(readLog(root).map((r) => r.company)).toEqual(['D'])
+    expect(readState(root).jobs.map((j) => j.company)).toEqual(['D', 'G'])
+    expect(readLog(root).map((r) => r.company)).toEqual(['D', 'G'])
   })
 
   it('scan writes every new job to the log including Low fit, and orders by fit', async () => {

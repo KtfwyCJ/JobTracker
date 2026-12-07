@@ -26,8 +26,10 @@ describe('searchLinkedIn', () => {
   it('maps cards, uses pages [0,25] nationwide and [0] per preferred location, dedupes ids', async () => {
     const { f, calls } = fakeFetch(() => text(fx('linkedin-search.html')))
     const r = await searchLinkedIn(cfg, f)
-    expect(calls).toHaveLength(3)
+    expect(calls).toHaveLength(4)
     expect(calls.some((u) => u.includes('location=Germany') && u.includes('start=25'))).toBe(true)
+    expect(calls.filter((u) => u.includes('location=Luxembourg&'))).toHaveLength(1)
+    expect(calls.find((u) => u.includes('location=Luxembourg&'))).toContain('start=0')
     expect(calls.some((u) => u.includes('location=Berlin%2C+Germany') && u.includes('start=0'))).toBe(true)
     expect(calls[0]).toContain('f_TPR=r1209600')
     expect(r.status).toEqual({ source: 'linkedin', status: 'ok', count: 2 })
@@ -66,7 +68,7 @@ describe('searchFreehire', () => {
     const { f, calls } = fakeFetch(() => text(fx('freehire.json')))
     const r = await searchFreehire(cfg, f)
     expect(calls[0]).toContain('/api/v1/agent/jobs/search?')
-    expect(calls[0]).toContain('countries=DE')
+    expect(new URL(calls[0]).searchParams.getAll('countries')).toEqual(['DE', 'LU'])
     expect(calls[0]).toContain('limit=50')
     expect(r.status).toEqual({ source: 'freehire', status: 'ok', count: 2 })
     expect(r.jobs[0]).toMatchObject({
@@ -129,6 +131,17 @@ describe('searchArbeitnow', () => {
     { ...base, slug: 'us-job', location: 'New York, USA', remote: false, created_at: now - 86400 },
     { ...base, slug: 'old-job', location: 'Berlin', remote: false, created_at: now - 30 * 86400 },
   ]
+
+  it('keeps Luxembourg, drops Zürich and bare Remote', async () => {
+    const more = [
+      { ...base, slug: 'lu-job', location: 'Luxembourg', remote: false, created_at: now - 86400 },
+      { ...base, slug: 'ch-job', location: 'Zürich', remote: false, created_at: now - 86400 },
+      { ...base, slug: 'remote-job', location: 'Remote', remote: true, created_at: now - 86400 },
+    ]
+    const { f } = fakeFetch(() => text(JSON.stringify({ data: [...items, ...more], links: { next: null } })))
+    const r = await searchArbeitnow(cfg, f)
+    expect(r.jobs.map((j) => j.sourceId)).toEqual(['de-job', 'lu-job'])
+  })
 
   it('keeps recent German jobs only', async () => {
     const { f, calls } = fakeFetch(() => text(JSON.stringify({ data: items, links: { next: null } })))

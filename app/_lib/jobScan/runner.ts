@@ -1,4 +1,3 @@
-import { locationMatchesCountry } from '../location'
 import { anthropicCall, type CallModel } from '../resume/llm'
 import { loadProfilePrompt, loadScanConfig } from './config'
 import { fetchJd } from './jd'
@@ -10,6 +9,7 @@ import { rankJob, sortRanked } from './rank'
 import { SOURCES, type Fetch, type SourceResult } from './sources'
 import { errMessage } from './sources/shared'
 import { EMPTY_STATE, readState, writeState } from './state'
+import { isTargetLocation } from './targetLocation'
 import { triageTitles } from './triage'
 import type { Fit, Phase, RunningPhase, ScanJob, ScanSource, ScanState } from './types'
 
@@ -137,7 +137,7 @@ export function startScan(deps: Partial<RunnerDeps> = {}): Promise<void> {
 
       const raw = results
         .flatMap((r) => r.jobs)
-        .filter((j) => locationMatchesCountry(j.location, 'Germany'))
+        .filter((j) => isTargetLocation(j.location))
         .filter((j) => matchesDirection(j.title, cfg.directionWords) && !isGermanTitle(j.title))
       const log = readLog(d.root)
       const seen = loggedKeys(log)

@@ -130,6 +130,12 @@ describe('rankJob', () => {
     expect(seen!.system).toContain(
       'German required as a job condition above A2 (e.g. "fließend Deutsch", "German C1", "sehr gute Deutschkenntnisse") → language FAIL. "German is a plus / nice to have" → PASS.',
     )
+    expect(seen!.system).toContain(
+      'location: PASS / FLAG / FAIL. Germany (incl. Remote-DE) or Luxembourg → PASS; any other country → FAIL; frequent international travel required → FLAG.',
+    )
+    expect(seen!.system).not.toContain('partly remote')
+    expect(seen!.system).toContain('German §16b residence permit')
+    expect(seen!.system).toContain('Luxembourg postings that do not address work authorization → UNVERIFIED')
     expect(seen!.user).toContain('Backend Dev')
     expect(seen!.user).toContain('Acme')
     expect(seen!.user).toContain('Berlin')

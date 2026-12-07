@@ -10,7 +10,7 @@
  */
 
 // Synonyms -> canonical country name. Extend as needed.
-const COUNTRY_SYNONYMS: Record<string, string> = {
+export const COUNTRY_SYNONYMS: Record<string, string> = {
   germany: 'germany',
   deutschland: 'germany',
   de: 'germany',
@@ -111,7 +111,7 @@ const COUNTRY_SYNONYMS: Record<string, string> = {
 
 // Canonical country -> known cities/regions that identify it on their own,
 // used only when the location string names no country at all.
-const COUNTRY_CITIES: Record<string, string[]> = {
+export const COUNTRY_CITIES: Record<string, string[]> = {
   germany: [
     'berlin', 'munich', 'münchen', 'muenchen', 'hamburg', 'frankfurt', 'cologne',
     'köln', 'koeln', 'stuttgart', 'düsseldorf', 'dusseldorf', 'duesseldorf',
@@ -134,7 +134,7 @@ const COUNTRY_CITIES: Record<string, string[]> = {
 
 // Non-target city names that reliably indicate a different country, used to
 // reject a location that names no country but clearly isn't the target.
-const FOREIGN_CITY_HINTS = [
+export const FOREIGN_CITY_HINTS = [
   'new york', 'san francisco', 'seattle', 'austin', 'boston', 'chicago',
   'los angeles', 'denver', 'atlanta', 'dallas', 'washington', 'palo alto',
   'mountain view', 'san jose', 'toronto', 'vancouver', 'montreal', 'london',

@@ -1,5 +1,5 @@
-import { locationMatchesCountry } from '../../location'
 import type { ScanConfig } from '../config'
+import { isTargetLocation } from '../targetLocation'
 import type { RawScanJob } from '../types'
 import { errMessage, FETCH_TIMEOUT_MS, HttpError, isoOrEmpty, summarize, type Fetch, type SourceResult } from './shared'
 
@@ -42,8 +42,7 @@ export async function searchArbeitnow(cfg: ScanConfig, f: Fetch = fetch): Promis
       for (const j of rows) {
         if (!j.slug || !j.title || typeof j.created_at !== 'number' || j.created_at < cutoff) continue
         const location = j.location ?? ''
-        if (j.remote && !location.trim()) continue
-        if (!locationMatchesCountry(location, 'Germany')) continue
+        if (!isTargetLocation(location)) continue
         jobs.push({
           source: 'arbeitnow',
           sourceId: j.slug,

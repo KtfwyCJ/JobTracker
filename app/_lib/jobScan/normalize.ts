@@ -19,7 +19,7 @@ const PREFERRED = ['berlin', 'munich', 'münchen', ...BW_CITIES]
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** Whole-word/phrase match (case-insensitive); letters and digits are the word characters. */
-function hasWord(text: string, word: string): boolean {
+export function hasWord(text: string, word: string): boolean {
   return new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(word)}(?![\\p{L}\\p{N}])`, 'iu').test(text)
 }
 
