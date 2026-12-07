@@ -71,17 +71,24 @@ async function genericJd(url: string, f: Fetch): Promise<string | null> {
   }
 }
 
-async function linkedinJd(id: string, f: Fetch): Promise<string | null> {
+/** True when LinkedIn's posted-time element says the job was reposted ("Reposted 3 days ago"). */
+export function isLinkedInRepost(html: string): boolean {
+  const posted = html.match(/posted-time-ago__text[^>]*>([\s\S]*?)<\/span>/)?.[1] ?? ''
+  return /\brepost/i.test(posted)
+}
+
+async function linkedinJd(id: string, f: Fetch): Promise<JdDetail> {
   try {
     const res = await get(f, `https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${id}`)
-    if (!res.ok) return null
+    if (!res.ok) return { text: null, reposted: false }
     const html = await res.text()
+    const reposted = isLinkedInRepost(html)
     const markup = html.match(/show-more-less-html__markup[^>]*>([\s\S]*?)<\/div>/)?.[1]
-    if (!markup) return null
+    if (!markup) return { text: null, reposted }
     const text = htmlToText(markup)
-    return text.length >= MIN_JD_CHARS ? text : null
+    return { text: text.length >= MIN_JD_CHARS ? text : null, reposted }
   } catch {
-    return null
+    return { text: null, reposted: false }
   }
 }
 
@@ -100,18 +107,32 @@ async function arbeitsagenturJd(refnr: string, f: Fetch): Promise<string | null>
   return null
 }
 
+export interface JdDetail {
+  text: string | null
+  /** LinkedIn only: the posting is marked "Reposted". */
+  reposted: boolean
+}
+
+export async function fetchJdDetail(
+  job: Pick<ScanJob, 'source' | 'sourceId' | 'url' | 'description'>,
+  f: Fetch = fetch
+): Promise<JdDetail> {
+  if (job.source === 'linkedin') return linkedinJd(job.sourceId, f)
+  const plain = (text: string | null): JdDetail => ({ text, reposted: false })
+  if (job.source === 'arbeitsagentur') {
+    return plain((await arbeitsagenturJd(job.sourceId, f)) ?? (await genericJd(job.url, f)))
+  }
+  if (job.description) {
+    if (job.source === 'freehire') return plain(job.description)
+    const text = htmlToText(job.description)
+    if (text.length >= MIN_JD_CHARS) return plain(text)
+  }
+  return plain(await genericJd(job.url, f))
+}
+
 export async function fetchJd(
   job: Pick<ScanJob, 'source' | 'sourceId' | 'url' | 'description'>,
   f: Fetch = fetch
 ): Promise<string | null> {
-  if (job.source === 'linkedin') return linkedinJd(job.sourceId, f)
-  if (job.source === 'arbeitsagentur') {
-    return (await arbeitsagenturJd(job.sourceId, f)) ?? genericJd(job.url, f)
-  }
-  if (job.description) {
-    if (job.source === 'freehire') return job.description
-    const text = htmlToText(job.description)
-    if (text.length >= MIN_JD_CHARS) return text
-  }
-  return genericJd(job.url, f)
+  return (await fetchJdDetail(job, f)).text
 }

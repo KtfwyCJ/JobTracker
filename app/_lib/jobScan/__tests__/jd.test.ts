@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import { htmlToText, jsonLdDescription, fetchJd } from '../jd'
+import { htmlToText, jsonLdDescription, fetchJd, fetchJdDetail, isLinkedInRepost } from '../jd'
 
 const fx = (name: string) => fs.readFileSync(path.join(__dirname, '..', '__fixtures__', name), 'utf-8')
 const long = 'Lorem ipsum dolor sit amet. '.repeat(20)
@@ -95,5 +95,40 @@ describe('fetchJd', () => {
       throw new Error('timeout')
     }) as unknown as typeof fetch
     expect(await fetchJd({ source: 'arbeitnow', sourceId: 's', url: 'https://x' }, boom)).toBeNull()
+  })
+})
+
+const postedSpan = (text: string) =>
+  `<span class="posted-time-ago__text topcard__flavor--metadata">\n        ${text}\n      </span>`
+
+describe('isLinkedInRepost', () => {
+  it('detects the Reposted marker in the posted-time element', () => {
+    expect(isLinkedInRepost(postedSpan('Reposted 3 days ago'))).toBe(true)
+    expect(isLinkedInRepost(postedSpan('reposted 1 week ago'))).toBe(true)
+  })
+  it('is false for a normal posting date or a missing element', () => {
+    expect(isLinkedInRepost(postedSpan('2 days ago'))).toBe(false)
+    expect(isLinkedInRepost('<p>We repost our values daily</p>')).toBe(false)
+    expect(isLinkedInRepost('')).toBe(false)
+  })
+})
+
+describe('fetchJdDetail', () => {
+  it('flags a reposted linkedin job and still returns its JD', async () => {
+    const { f } = fakeFetch(() => new Response(postedSpan('Reposted 3 days ago') + fx('linkedin-jd.html')))
+    const d = await fetchJdDetail({ source: 'linkedin', sourceId: '1', url: 'https://x' }, f)
+    expect(d.reposted).toBe(true)
+    expect(d.text).toContain('Avelios')
+  })
+  it('does not flag a normal linkedin job', async () => {
+    const { f } = fakeFetch(() => new Response(postedSpan('2 days ago') + fx('linkedin-jd.html')))
+    const d = await fetchJdDetail({ source: 'linkedin', sourceId: '1', url: 'https://x' }, f)
+    expect(d.reposted).toBe(false)
+    expect(d.text).toContain('Avelios')
+  })
+  it('never flags non-linkedin sources', async () => {
+    const { f } = fakeFetch(() => new Response('', { status: 500 }))
+    const d = await fetchJdDetail({ source: 'freehire', sourceId: 's', url: 'https://x', description: 'the jd' }, f)
+    expect(d).toEqual({ text: 'the jd', reposted: false })
   })
 })

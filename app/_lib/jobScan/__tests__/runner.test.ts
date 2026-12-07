@@ -307,6 +307,40 @@ describe('startRank', () => {
     expect(s.phase).toBe('scanned')
   })
 
+  it('excludes a reposted LinkedIn job without calling the model', async () => {
+    const li = raw({ source: 'linkedin', sourceId: '123', title: 'Frontend Engineer', description: undefined })
+    const fr = raw({ title: 'AI Engineer' })
+    await startScan({}, deps({ sources: { linkedin: ok('linkedin', [li]), freehire: ok('freehire', [fr]) } }))
+    const html =
+      '<span class="posted-time-ago__text topcard__flavor--metadata"> Reposted 3 days ago </span>' +
+      `<div class="show-more-less-html__markup">${'x '.repeat(200)}</div>`
+    const fetchLi = (async () => new Response(html)) as unknown as typeof fetch
+    const c = fakeCall()
+    await startRank('all', deps({ call: c.call, fetch: fetchLi }))
+    expect(c.calls.rank).toEqual(['AI Engineer'])
+    const s = readState(root)
+    const fe = s.jobs.find((j) => j.title === 'Frontend Engineer')!
+    expect(fe.rank).toMatchObject({ excluded: true, reposted: true, excludedReason: 'LinkedIn 重新发布（Reposted）' })
+    expect(fe.rankError).toBeUndefined()
+    expect(s.phase).toBe('ranked')
+    const row = readLog(root).find((r) => r.title === 'Frontend Engineer')!
+    expect(row).toMatchObject({ score: null, grade: 'Reposted' })
+  })
+
+  it('never pushes a reposted job', async () => {
+    const li = raw({ source: 'linkedin', sourceId: '123', title: 'Frontend Engineer', description: undefined })
+    await startScan({}, deps({ sources: { linkedin: ok('linkedin', [li]), freehire: ok('freehire', [raw({ title: 'AI Engineer' })]) } }))
+    const html =
+      '<span class="posted-time-ago__text"> Reposted 1 week ago </span>' +
+      `<div class="show-more-less-html__markup">${'x '.repeat(200)}</div>`
+    await startRank('all', deps({ fetch: (async () => new Response(html)) as unknown as typeof fetch }))
+    let sent: { text: string } | null = null
+    const r = await push(deps({ send: async (m) => { sent = m } }))
+    expect(r.sent).toBe(1)
+    expect(sent!.text).toContain('AI Engineer')
+    expect(readLog(root).find((x) => x.title === 'Frontend Engineer')!.pushedAt).toBeNull()
+  })
+
   it('resumes from an interrupted state', async () => {
     await scanned(['Software Engineer'])
     writeState({ ...readState(root), phase: 'ranking' }, root)

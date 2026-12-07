@@ -109,6 +109,30 @@ function parseDate(v: unknown): Date | null {
   return date
 }
 
+export const REPOST_REASON = 'LinkedIn 重新发布（Reposted）'
+
+/** Exclusion result for a reposted LinkedIn job: no model call, no scores. */
+export function repostRank(): RankResult {
+  return {
+    eligibility: { verdict: 'UNVERIFIED', quote: '' },
+    language: { verdict: 'PASS', quote: '' },
+    location: { verdict: 'PASS', note: '' },
+    technical: 0,
+    experience: 0,
+    career: 0,
+    strengths: [],
+    gaps: [],
+    deadline: null,
+    total: 0,
+    grade: 'Poor Fit',
+    excluded: true,
+    excludedReason: REPOST_REASON,
+    flagged: false,
+    urgent: false,
+    reposted: true,
+  }
+}
+
 export function finalizeRank(raw: unknown, now: Date = new Date()): RankResult {
   const o = obj(raw, 'output')
   const el = obj(o.eligibility, 'eligibility')

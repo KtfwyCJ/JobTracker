@@ -30,6 +30,8 @@ export interface RankResult {
   excludedReason: string | null
   flagged: boolean
   urgent: boolean
+  /** LinkedIn marked the posting "Reposted" — excluded without a model call. */
+  reposted?: boolean
 }
 
 export interface ScanJob {

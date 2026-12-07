@@ -1,11 +1,11 @@
 import { anthropicCall, type CallModel } from '../resume/llm'
 import { loadProfilePrompt, loadScanConfig, type ScanConfig } from './config'
-import { fetchJd } from './jd'
+import { fetchJdDetail } from './jd'
 import { pLimit } from './limit'
 import { formatLocations, loggedKeys, readLog, upsertRows, writeLog, type LogRow } from './log'
 import { gmailSend, buildEmail, type SendMail } from './mail'
 import { dedupeKey, isGermanTitle, matchesDirection, mergeDuplicates } from './normalize'
-import { rankJob, sortRanked } from './rank'
+import { rankJob, repostRank, sortRanked } from './rank'
 import { SOURCES, type Fetch, type SourceResult } from './sources'
 import { errMessage } from './sources/shared'
 import { EMPTY_STATE, readState, writeState } from './state'
@@ -278,9 +278,10 @@ export function startRank(keys: string[] | 'all', deps: Partial<RunnerDeps> = {}
           limit(async () => {
             const job = state.jobs.find((j) => j.key === key)!
             try {
-              const jd = await fetchJd(job, d.fetch)
-              if (jd === null) update(key, { rankError: 'JD 获取失败' })
-              else update(key, { rank: await rankJob(job, jd, profile, d.call, d.now()) })
+              const jd = await fetchJdDetail(job, d.fetch)
+              if (jd.reposted) update(key, { rank: repostRank() })
+              else if (jd.text === null) update(key, { rankError: 'JD 获取失败' })
+              else update(key, { rank: await rankJob(job, jd.text, profile, d.call, d.now()) })
             } catch (e) {
               update(key, { rankError: errMessage(e) })
             }
@@ -310,8 +311,8 @@ export function startRank(keys: string[] | 'all', deps: Partial<RunnerDeps> = {}
             url: existing?.url ?? j.url,
             source: existing?.source ?? j.source,
             fit: existing?.fit ?? j.fit,
-            score: j.rank!.total,
-            grade: j.rank!.grade,
+            score: j.rank!.reposted ? null : j.rank!.total,
+            grade: j.rank!.reposted ? 'Reposted' : j.rank!.grade,
             pushedAt: existing?.pushedAt ?? null,
           }
         })
