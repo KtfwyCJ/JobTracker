@@ -1,5 +1,5 @@
 import { anthropicCall, type CallModel } from '../resume/llm'
-import { loadProfilePrompt, loadScanConfig } from './config'
+import { loadProfilePrompt, loadScanConfig, type ScanConfig } from './config'
 import { fetchJd } from './jd'
 import { pLimit } from './limit'
 import { formatLocations, loggedKeys, readLog, upsertRows, writeLog, type LogRow } from './log'
@@ -88,14 +88,17 @@ export function currentState(deps: Partial<RunnerDeps> = {}): ScanState {
   return s
 }
 
-export function startScan(deps: Partial<RunnerDeps> = {}): Promise<void> {
+export function startScan(opts: { days?: number } = {}, deps: Partial<RunnerDeps> = {}): Promise<void> {
   const d = resolveDeps(deps)
   claim()
+  let cfg: ScanConfig
   let prior: ScanState = EMPTY_STATE
   let state: ScanState
   const entries = Object.entries(d.sources) as [ScanSource, NonNullable<RunnerDeps['sources'][ScanSource]>][]
   try {
     prior = readState(d.root)
+    const base = loadScanConfig(d.root)
+    cfg = { ...base, days: opts.days ?? base.days }
     // Drop the old batch from disk while scanning: if this run dies, nothing from the
     // previous batch (possibly already pushed) can be ranked or pushed again.
     state = {
@@ -105,6 +108,7 @@ export function startScan(deps: Partial<RunnerDeps> = {}): Promise<void> {
       pushedAt: null,
       phase: 'scanning',
       error: null,
+      scanDays: cfg.days,
       progress: { done: 0, total: entries.length, label: '抓取中…' },
     }
     writeState(state, d.root)
@@ -118,7 +122,6 @@ export function startScan(deps: Partial<RunnerDeps> = {}): Promise<void> {
 
   return (async () => {
     try {
-      const cfg = loadScanConfig(d.root)
       let done = 0
       const results = await Promise.all(
         entries.map(async ([source, search]): Promise<SourceResult> => {
@@ -182,6 +185,7 @@ export function startScan(deps: Partial<RunnerDeps> = {}): Promise<void> {
         jobs,
         pushedAt: null,
         error: null,
+        scanDays: cfg.days,
       }
       save()
     } catch (e) {

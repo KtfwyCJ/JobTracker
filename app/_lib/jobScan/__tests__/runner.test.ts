@@ -99,7 +99,7 @@ describe('state', () => {
 describe('startScan', () => {
   it('scan dedupes against the log', async () => {
     writeLog([logRow({ title: 'Software Engineer (m/w/d)', company: 'Acme GmbH' })], root)
-    await startScan(deps({
+    await startScan({}, deps({
       sources: { freehire: ok('freehire', [raw(), raw({ title: 'AI Engineer', company: 'Beta' })]) },
     }))
     const s = readState(root)
@@ -110,7 +110,7 @@ describe('startScan', () => {
   })
 
   it('keeps other sources when one fails', async () => {
-    await startScan(deps({
+    await startScan({}, deps({
       sources: {
         linkedin: async () => ({ jobs: [], status: { source: 'linkedin', status: 'blocked', count: 0 } }),
         freehire: ok('freehire', [raw({ company: 'A' }), raw({ company: 'B' })]),
@@ -127,7 +127,7 @@ describe('startScan', () => {
   })
 
   it('records a throwing source as error and keeps going', async () => {
-    await startScan(deps({
+    await startScan({}, deps({
       sources: {
         linkedin: async () => { throw new Error('boom') },
         freehire: ok('freehire', [raw()]),
@@ -139,7 +139,7 @@ describe('startScan', () => {
   })
 
   it('drops German-titled, off-direction and non-German-location jobs', async () => {
-    await startScan(deps({
+    await startScan({}, deps({
       sources: {
         freehire: ok('freehire', [
           raw({ title: 'Softwareentwickler', company: 'A' }),
@@ -158,7 +158,7 @@ describe('startScan', () => {
 
   it('scan writes every new job to the log including Low fit, and orders by fit', async () => {
     const { call } = fakeCall({ fits: { 'Low Software Dev': 'Low', 'Mid AI Engineer': 'Medium', 'Odd Platform Engineer': 'Bogus' } })
-    await startScan(deps({
+    await startScan({}, deps({
       call,
       sources: {
         freehire: ok('freehire', [
@@ -187,11 +187,11 @@ describe('startScan', () => {
   it('throws BusyError synchronously while a scan is in flight', async () => {
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
-    const first = startScan(deps({
+    const first = startScan({}, deps({
       sources: { freehire: async () => { await gate; return ok('freehire', [raw()])() } },
     }))
     expect(readState(root).phase).toBe('scanning')
-    expect(() => startScan(deps())).toThrow(BusyError)
+    expect(() => startScan({}, deps())).toThrow(BusyError)
     expect(() => startRank('all', deps())).toThrow(BusyError)
     expect(() => push(deps())).toThrow(BusyError)
     release()
@@ -203,16 +203,16 @@ describe('startScan', () => {
     const badCall = (async () => { throw new Error('unused') }) as CallModel
     // Make the log unreadable as a file path → the scan pipeline throws.
     fs.mkdirSync(path.join(root, 'job-scan', 'job-scan-log.md'), { recursive: true })
-    await expect(startScan(deps({ call: badCall, sources: { freehire: ok('freehire', [raw()]) } }))).resolves.toBeUndefined()
+    await expect(startScan({}, deps({ call: badCall, sources: { freehire: ok('freehire', [raw()]) } }))).resolves.toBeUndefined()
     const s = readState(root)
     expect(s.phase).toBe('idle')
     expect(s.error).toBeTruthy()
-    await expect(startScan(deps())).resolves.toBeUndefined()
+    await expect(startScan({}, deps())).resolves.toBeUndefined()
   })
 })
 
 async function scanned(titles: string[], over: Partial<RunnerDeps> = {}) {
-  await startScan(deps({
+  await startScan({}, deps({
     ...over,
     sources: { freehire: ok('freehire', titles.map((t, i) => raw({ title: t, company: `C${i}` }))) },
   }))
@@ -257,7 +257,7 @@ describe('startRank', () => {
   })
 
   it('records JD fetch failure', async () => {
-    await startScan(deps({ sources: { freehire: ok('freehire', [raw({ description: undefined })]) } }))
+    await startScan({}, deps({ sources: { freehire: ok('freehire', [raw({ description: undefined })]) } }))
     const c = fakeCall()
     await startRank('all', deps({ call: c.call }))
     const s = readState(root)
@@ -286,7 +286,7 @@ describe('currentState', () => {
   it('reports the running phase while a run is in flight', async () => {
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
-    const run = startScan(deps({ sources: { freehire: async () => { await gate; return ok('freehire', [])() } } }))
+    const run = startScan({}, deps({ sources: { freehire: async () => { await gate; return ok('freehire', [])() } } }))
     expect(currentState(deps()).phase).toBe('scanning')
     release()
     await run
@@ -325,7 +325,7 @@ describe('push', () => {
     expect(s.pushedAt).toBeNull()
     expect(s.error).toBe('smtp down')
     expect(fs.readFileSync(path.join(root, 'job-scan', 'job-scan-log.md'), 'utf8')).toBe(before)
-    await expect(startScan(deps())).resolves.toBeUndefined()
+    await expect(startScan({}, deps())).resolves.toBeUndefined()
   })
 })
 
@@ -346,7 +346,7 @@ describe('guards against double pushes', () => {
     const { mails, send } = spySend()
     await expect(push(deps({ send }))).rejects.toThrow('本批已推送')
     expect(mails).toHaveLength(0)
-    await expect(startScan(deps())).resolves.toBeUndefined() // flag released
+    await expect(startScan({}, deps())).resolves.toBeUndefined() // flag released
   })
 
   it('push skips jobs whose log row is already pushed', async () => {
@@ -383,7 +383,7 @@ describe('guards against double pushes', () => {
     await push(deps())
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
-    const run = startScan(deps({ sources: { freehire: async () => { await gate; return ok('freehire', [])() } } }))
+    const run = startScan({}, deps({ sources: { freehire: async () => { await gate; return ok('freehire', [])() } } }))
     const during = readState(root)
     expect(during).toMatchObject({ phase: 'scanning', jobs: [], batchId: null, pushedAt: null })
     // simulate the server dying mid-scan: the flag is gone, the file still says scanning
@@ -408,7 +408,7 @@ describe('guards against double pushes', () => {
     const prior = readState(root)
     fs.rmSync(path.join(root, 'job-scan', 'job-scan-log.md'))
     fs.mkdirSync(path.join(root, 'job-scan', 'job-scan-log.md'))
-    await startScan(deps({ sources: { freehire: ok('freehire', [raw({ company: 'New' })]) } }))
+    await startScan({}, deps({ sources: { freehire: ok('freehire', [raw({ company: 'New' })]) } }))
     const s = readState(root)
     expect(s.jobs).toEqual(prior.jobs)
     expect(s.batchId).toBe(prior.batchId)
@@ -443,7 +443,7 @@ describe('guards against double pushes', () => {
     expect(s.pushedAt).toBe(NOW.toISOString())
     expect(readLog(root).every((r) => r.pushedAt === '2026-12-07')).toBe(true)
     expect(() => markPushed(deps())).toThrow()
-    await expect(startScan(deps())).resolves.toBeUndefined() // flag released
+    await expect(startScan({}, deps())).resolves.toBeUndefined() // flag released
   })
 
   it('markPushed refuses unless the push outcome is unknown, and when busy', async () => {
@@ -453,7 +453,7 @@ describe('guards against double pushes', () => {
     expect(() => markPushed(deps())).toThrow('本批已推送')
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
-    const run = startScan(deps({ sources: { freehire: async () => { await gate; return ok('freehire', [])() } } }))
+    const run = startScan({}, deps({ sources: { freehire: async () => { await gate; return ok('freehire', [])() } } }))
     expect(() => markPushed(deps())).toThrow(BusyError)
     release()
     await run
@@ -473,6 +473,39 @@ describe('guards against double pushes', () => {
     expect(mails).toHaveLength(1)
     // the log was written first, so a retry cannot re-send these jobs
     expect(readLog(root).every((r) => r.pushedAt === '2026-12-07')).toBe(true)
-    await expect(startScan(deps())).resolves.toBeUndefined() // flag released
+    await expect(startScan({}, deps())).resolves.toBeUndefined() // flag released
+  })
+})
+
+describe('scan window', () => {
+  it('days overrides the config for that run and is remembered as scanDays', async () => {
+    const seen: number[] = []
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const run = startScan({ days: 1 }, deps({
+      sources: {
+        freehire: async (cfg) => {
+          seen.push(cfg.days)
+          await gate
+          return ok('freehire', [raw()])()
+        },
+      },
+    }))
+    expect(readState(root).scanDays).toBe(1) // already while scanning
+    release()
+    await run
+    expect(seen).toEqual([1])
+    expect(readState(root).scanDays).toBe(1)
+  })
+
+  it('defaults to the configured days (14)', async () => {
+    const seen: number[] = []
+    await startScan({}, deps({ sources: { freehire: async (cfg) => { seen.push(cfg.days); return ok('freehire', [])() } } }))
+    expect(seen).toEqual([14])
+    expect(readState(root).scanDays).toBe(14)
+  })
+
+  it('EMPTY_STATE remembers 14 days', () => {
+    expect(EMPTY_STATE.scanDays).toBe(14)
   })
 })

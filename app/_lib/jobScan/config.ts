@@ -29,6 +29,16 @@ export const DEFAULT_CONFIG: ScanConfig = {
   days: 14,
 }
 
+export const SCAN_DAYS = [1, 3, 7, 14] as const
+export const DEFAULT_SCAN_DAYS = 14
+
+/** Scan window from a request body: missing → 14, anything outside SCAN_DAYS → null (invalid). */
+export function parseScanDays(body: unknown): number | null {
+  const days = (body as { days?: unknown } | null | undefined)?.days
+  if (days === undefined) return DEFAULT_SCAN_DAYS
+  return (SCAN_DAYS as readonly unknown[]).includes(days) ? (days as number) : null
+}
+
 const PROFILE_DIR = path.join('evidence', 'job-profile')
 
 function readIfExists(file: string): string {

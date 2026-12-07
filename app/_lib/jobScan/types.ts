@@ -68,6 +68,8 @@ export interface ScanState {
   jobs: ScanJob[]
   pushedAt: string | null
   error: string | null
+  /** Scan window (days) of the last scan; the panel's selector starts from it. */
+  scanDays: number
   /** Only on currentState()'s copy: the running phase a dead run left on disk. Never persisted. */
   interruptedFrom?: RunningPhase
 }

@@ -170,6 +170,35 @@ describe('searchArbeitnow', () => {
   })
 })
 
+describe('scan window (cfg.days)', () => {
+  const day1 = { ...cfg, days: 1 }
+
+  it('days=1 flows into the LinkedIn, freehire and BA URLs', async () => {
+    const li = fakeFetch(() => text(fx('linkedin-search.html')))
+    await searchLinkedIn(day1, li.f)
+    expect(li.calls.every((u) => new URL(u).searchParams.get('f_TPR') === 'r86400')).toBe(true)
+
+    const fh = fakeFetch(() => text(fx('freehire.json')))
+    await searchFreehire(day1, fh.f)
+    expect(new URL(fh.calls[0]).searchParams.get('posted_within_days')).toBe('1')
+
+    const ba = fakeFetch(() => text(fx('arbeitsagentur.json')))
+    await searchArbeitsagentur(day1, ba.f)
+    expect(new URL(ba.calls[0]).searchParams.get('veroeffentlichtseit')).toBe('1')
+  })
+
+  it('days=1 drops older Arbeitnow jobs by created_at', async () => {
+    const base = JSON.parse(fx('arbeitnow.json')).data[0]
+    const now = Math.floor(Date.now() / 1000)
+    const data = [
+      { ...base, slug: 'fresh', location: 'Berlin', created_at: now - 3600 },
+      { ...base, slug: 'two-days', location: 'Berlin', created_at: now - 2 * 86400 },
+    ]
+    const { f } = fakeFetch(() => text(JSON.stringify({ data, links: { next: null } })))
+    expect((await searchArbeitnow(day1, f)).jobs.map((j) => j.sourceId)).toEqual(['fresh'])
+  })
+})
+
 describe('SOURCES', () => {
   it('has all four sources', () => {
     expect(Object.keys(SOURCES).sort()).toEqual(['arbeitnow', 'arbeitsagentur', 'freehire', 'linkedin'])

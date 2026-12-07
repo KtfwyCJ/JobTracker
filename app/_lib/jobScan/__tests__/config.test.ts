@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { DEFAULT_CONFIG, loadScanConfig, loadProfilePrompt } from '../config'
+import { DEFAULT_CONFIG, loadScanConfig, loadProfilePrompt, parseScanDays } from '../config'
 
 let root: string
 let dir: string
@@ -64,5 +64,15 @@ describe('loadProfilePrompt', () => {
     expect(r.text).toContain('Name: Test')
     expect(r.text).toContain('# Job evaluation framework')
     expect(r.text.indexOf('Candidate profile')).toBeLessThan(r.text.indexOf('Job evaluation framework'))
+  })
+})
+
+describe('parseScanDays', () => {
+  it('accepts 1/3/7/14, defaults a missing value to 14, rejects anything else', () => {
+    for (const d of [1, 3, 7, 14]) expect(parseScanDays({ days: d })).toBe(d)
+    expect(parseScanDays({})).toBe(14)
+    expect(parseScanDays(undefined)).toBe(14)
+    expect(parseScanDays(null)).toBe(14)
+    for (const bad of [0, 2, 30, '7', 7.5, -1, null]) expect(parseScanDays({ days: bad })).toBeNull()
   })
 })
