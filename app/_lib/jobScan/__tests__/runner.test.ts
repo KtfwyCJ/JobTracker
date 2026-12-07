@@ -86,6 +86,13 @@ afterEach(() => {
   __resetRunnerForTests()
 })
 
+describe('test safety', () => {
+  it('refuses real defaults under vitest', () => {
+    expect(() => currentState({})).toThrow('runner deps must be injected in tests: missing root, call, fetch, send, sources')
+    expect(() => currentState(deps())).not.toThrow()
+  })
+})
+
 describe('state', () => {
   it('reads EMPTY_STATE when missing and round-trips atomically', () => {
     expect(readState(root)).toEqual(EMPTY_STATE)

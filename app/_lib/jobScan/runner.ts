@@ -60,6 +60,10 @@ export function __resetRunnerForTests(): void {
 }
 
 function resolveDeps(d: Partial<RunnerDeps> = {}): RunnerDeps {
+  if (process.env.VITEST) {
+    const missing = (['root', 'call', 'fetch', 'send', 'sources'] as const).filter((k) => d[k] === undefined)
+    if (missing.length) throw new Error(`runner deps must be injected in tests: missing ${missing.join(', ')}`)
+  }
   return {
     root: d.root ?? process.cwd(),
     sources: d.sources ?? SOURCES,
