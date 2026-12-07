@@ -52,6 +52,52 @@ export function jsonLdDescription(html: string): string | null {
   return null
 }
 
+/** `datePosted` of the first JobPosting JSON-LD block, or null. */
+export function jsonLdDatePosted(html: string): string | null {
+  const re = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi
+  for (const m of html.matchAll(re)) {
+    try {
+      const posted = findJobPosting(JSON.parse(m[1]))?.datePosted
+      if (typeof posted === 'string' && !Number.isNaN(Date.parse(posted))) return posted
+    } catch {
+      /* try the next block */
+    }
+  }
+  return null
+}
+
+const GREENHOUSE_JOB = /^https?:\/\/(?:job-boards|boards)\.greenhouse\.io\/([^/?#]+)\/jobs\/(\d+)/
+
+/**
+ * Aggregators (Arbeitnow) date a job by when they picked it up. Follow the job's apply link to
+ * the employer's own posting and read the real first-posted date: the Greenhouse API's
+ * first_published, else the target page's JSON-LD datePosted. Null when none can be found.
+ */
+export async function fetchOriginalPostedDate(applyUrl: string, f: Fetch): Promise<string | null> {
+  try {
+    const hop = await f(applyUrl, {
+      headers: { 'User-Agent': BROWSER_UA, Accept: 'text/html' },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    })
+    const location = hop.headers.get('location')
+    const target = hop.status >= 300 && hop.status < 400 && location ? new URL(location, applyUrl).toString() : applyUrl
+    const gh = target.match(GREENHOUSE_JOB)
+    if (gh) {
+      const res = await get(f, `https://boards-api.greenhouse.io/v1/boards/${gh[1]}/jobs/${gh[2]}`)
+      if (!res.ok) return null
+      const first = ((await res.json()) as { first_published?: unknown }).first_published
+      return typeof first === 'string' && !Number.isNaN(Date.parse(first)) ? first : null
+    }
+    if (target === applyUrl && !(hop.status >= 200 && hop.status < 300)) return null
+    const page = target === applyUrl ? hop : await get(f, target)
+    if (!page.ok) return null
+    return jsonLdDatePosted(await page.text())
+  } catch {
+    return null
+  }
+}
+
 const get = (f: Fetch, url: string, headers: Record<string, string> = {}) =>
   f(url, {
     headers: { 'User-Agent': BROWSER_UA, Accept: 'text/html,application/json', ...headers },

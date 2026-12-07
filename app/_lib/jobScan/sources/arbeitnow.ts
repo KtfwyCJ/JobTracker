@@ -1,4 +1,6 @@
 import type { ScanConfig } from '../config'
+import { fetchOriginalPostedDate } from '../jd'
+import { pLimit } from '../limit'
 import { isTargetLocation } from '../targetLocation'
 import type { RawScanJob } from '../types'
 import { errMessage, FETCH_TIMEOUT_MS, HttpError, isoOrEmpty, summarize, type Fetch, type SourceResult } from './shared'
@@ -62,4 +64,38 @@ export async function searchArbeitnow(cfg: ScanConfig, f: Fetch = fetch): Promis
     }
   }
   return summarize('arbeitnow', jobs, okCount, blocked, lastError)
+}
+
+/**
+ * Arbeitnow's created_at is when it picked a job up, often weeks after the employer posted it.
+ * For Arbeitnow candidates only, read the real date from the employer's posting (via the apply
+ * link): drop jobs posted before `cutoff`; a job whose date cannot be found is kept as undated.
+ */
+export async function verifyArbeitnow<T extends { source: string; url: string; postedAt: string }>(
+  jobs: T[],
+  f: Fetch,
+  cutoff: number,
+  onProgress?: (done: number, total: number) => void,
+): Promise<T[]> {
+  const targets = jobs.filter((j) => j.source === 'arbeitnow')
+  const limit = pLimit(4)
+  const verdict = new Map<T, T | null>()
+  let done = 0
+  await Promise.all(
+    targets.map((j) =>
+      limit(async () => {
+        const posted = await fetchOriginalPostedDate(`${j.url.replace(/\/+$/, '')}/apply`, f)
+        const t = posted ? Date.parse(posted) : NaN
+        if (Number.isNaN(t)) verdict.set(j, { ...j, postedAt: '' })
+        else if (t < cutoff) verdict.set(j, null)
+        else verdict.set(j, { ...j, postedAt: new Date(t).toISOString() })
+        onProgress?.(++done, targets.length)
+      }),
+    ),
+  )
+  return jobs.flatMap((j) => {
+    if (j.source !== 'arbeitnow') return [j]
+    const v = verdict.get(j)
+    return v ? [v] : []
+  })
 }

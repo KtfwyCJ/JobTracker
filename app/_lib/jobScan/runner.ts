@@ -10,6 +10,7 @@ import { SOURCES, type Fetch, type SourceResult } from './sources'
 import { errMessage } from './sources/shared'
 import { verifyGermanTechJobs } from './sources/germantechjobs'
 import { verifyLinkedIn } from './sources/linkedin'
+import { verifyArbeitnow } from './sources/arbeitnow'
 import { isGermanText } from './lang'
 import { EMPTY_STATE, readState, writeState } from './state'
 import { isTargetLocation } from './targetLocation'
@@ -165,8 +166,13 @@ export function startScan(opts: { days?: number; since?: string } = {}, deps: Pa
         state.progress = { done, total, label: verifyLabel }
         save()
       })
+      // Arbeitnow dates are pick-up dates: read the employer's own posting date.
+      const anChecked = await verifyArbeitnow(gtjChecked, d.fetch, cutoff, (done, total) => {
+        state.progress = { done, total, label: 'Checking Arbeitnow posting dates…' }
+        save()
+      })
       // LinkedIn reposts look new: open each candidate's page (slowly) and drop reposts.
-      const liChecked = await verifyLinkedIn(gtjChecked, d.fetch, {
+      const liChecked = await verifyLinkedIn(anChecked, d.fetch, {
         onProgress: (done, total) => {
           state.progress = { done, total, label: 'Checking LinkedIn postings…' }
           save()
