@@ -625,6 +625,27 @@ describe('scan window', () => {
     expect(readState(root).scanSince).toBeNull()
   })
 
+  it('GermanTechJobs jobs are kept or dropped by their real first-posted date', async () => {
+    const gtj = (title: string, url: string) =>
+      raw({ source: 'germantechjobs', title, company: title, url, postedAt: NOW.toISOString(), description: undefined })
+    const page = (created: string) =>
+      `<script>window.__detailedJob = ${JSON.stringify({ createdAt: created, description: 'x '.repeat(150) })}</script>`
+    const pages: Record<string, string> = {
+      'https://germantechjobs.de/jobs/old': page('2026-10-01T09:00:00.000Z'),
+      'https://germantechjobs.de/jobs/new': page(new Date(2026, 11, 6, 9, 0, 0).toISOString()),
+    }
+    const f = (async (u: string) => new Response(pages[u] ?? '', { status: pages[u] ? 200 : 404 })) as unknown as typeof fetch
+    await startScan({ days: 3 }, deps({
+      fetch: f,
+      sources: { germantechjobs: ok('germantechjobs', [gtj('Old Software Engineer', 'https://germantechjobs.de/jobs/old'), gtj('New Software Engineer', 'https://germantechjobs.de/jobs/new')]) },
+    }))
+    const s = readState(root)
+    expect(s.jobs.map((j) => j.title)).toEqual(['New Software Engineer'])
+    expect(s.jobs[0].postedAt).toBe(new Date(2026, 11, 6, 9, 0, 0).toISOString())
+    // the dropped old job is not logged either, so a later wider scan can still find it
+    expect(readLog(root).map((r) => r.title)).toEqual(['New Software Engineer'])
+  })
+
   it('EMPTY_STATE remembers 14 days', () => {
     expect(EMPTY_STATE.scanDays).toBe(14)
     expect(EMPTY_STATE.scanSince).toBeNull()

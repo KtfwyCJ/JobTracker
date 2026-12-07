@@ -8,6 +8,7 @@ import { dedupeKey, isGermanTitle, matchesDirection, mergeDuplicates } from './n
 import { offlineRank, rankJob, repostRank, sortRanked } from './rank'
 import { SOURCES, type Fetch, type SourceResult } from './sources'
 import { errMessage } from './sources/shared'
+import { verifyGermanTechJobs } from './sources/germantechjobs'
 import { EMPTY_STATE, readState, writeState } from './state'
 import { isTargetLocation } from './targetLocation'
 import { TRIAGE_BATCH_SIZE, triageTitles } from './triage'
@@ -153,7 +154,15 @@ export function startScan(opts: { days?: number; since?: string } = {}, deps: Pa
         .filter((j) => matchesDirection(j.title, cfg.directionWords) && !isGermanTitle(j.title))
       const log = readLog(d.root)
       const seen = loggedKeys(log)
-      const fresh = mergeDuplicates(raw).filter((j) => !seen.has(j.key))
+      const unseen = mergeDuplicates(raw).filter((j) => !seen.has(j.key))
+
+      // GermanTechJobs dates are re-activation dates: check each candidate's real first-posted date.
+      const cutoff = cfg.since ? Date.parse(cfg.since) : d.now().getTime() - cfg.days * 86_400_000
+      const verifyLabel = 'Checking GermanTechJobs posting dates…'
+      const fresh = await verifyGermanTechJobs(unseen, d.fetch, cutoff, (done, total) => {
+        state.progress = { done, total, label: verifyLabel }
+        save()
+      })
 
       const triageLabel = 'Triaging titles…'
       state.progress = { done: 0, total: Math.ceil(fresh.length / TRIAGE_BATCH_SIZE), label: triageLabel }

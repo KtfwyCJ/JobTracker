@@ -94,38 +94,59 @@ async function linkedinJd(id: string, f: Fetch): Promise<JdDetail> {
 
 /** GermanTechJobs pages are client-rendered; the job is embedded as `window.__detailedJob = {...}`. */
 export function germanTechJobsDetail(html: string): string | null {
-  const raw = html.match(/window\.__detailedJob\s*=\s*(\{[\s\S]*?\})\s*;?\s*<\/script>/)?.[1]
-  if (!raw) return null
-  try {
-    const d = JSON.parse(raw) as Record<string, unknown>
-    const parts = ['description', 'responsibilitiesTextArea', 'requirementsMustTextArea']
-      .map((k) => (typeof d[k] === 'string' ? htmlToText(d[k] as string) : ''))
-      .filter(Boolean)
-    const text = parts.join('\n\n')
-    return text.length >= MIN_JD_CHARS ? text : null
-  } catch {
-    return null
-  }
+  return germanTechJobsPage(html).text
 }
 
 /** A taken-down GTJ job redirects to a category listing, whose __detailedJob is a string placeholder. */
 const GTJ_PLACEHOLDER = /window\.__detailedJob\s*=\s*"/
 
-async function germanTechJobsJd(url: string, f: Fetch): Promise<JdDetail> {
-  const none: JdDetail = { text: null, reposted: false, offline: false }
-  if (!url) return none
+export interface GtjPage {
+  text: string | null
+  /** The job's real first-posted time (the feed's activeFrom is a periodic re-activation date). */
+  createdAt: string
+  offline: boolean
+}
+
+export function germanTechJobsPage(html: string): GtjPage {
+  if (GTJ_PLACEHOLDER.test(html)) return { text: null, createdAt: '', offline: true }
+  const raw = html.match(/window\.__detailedJob\s*=\s*(\{[\s\S]*?\})\s*;?\s*<\/script>/)?.[1]
+  if (!raw) return { text: null, createdAt: '', offline: false }
+  try {
+    const d = JSON.parse(raw) as Record<string, unknown>
+    const text = ['description', 'responsibilitiesTextArea', 'requirementsMustTextArea']
+      .map((k) => (typeof d[k] === 'string' ? htmlToText(d[k] as string) : ''))
+      .filter(Boolean)
+      .join('\n\n')
+    const created = typeof d.createdAt === 'string' && !Number.isNaN(Date.parse(d.createdAt)) ? d.createdAt : ''
+    return { text: text.length >= MIN_JD_CHARS ? text : null, createdAt: created, offline: false }
+  } catch {
+    return { text: null, createdAt: '', offline: false }
+  }
+}
+
+/** Fetch a GTJ job page; null when the request itself failed. */
+export async function fetchGermanTechJobsPage(url: string, f: Fetch): Promise<(GtjPage & { html: string }) | null> {
+  if (!url) return null
   try {
     const res = await get(f, url)
-    if (!res.ok) return none
+    if (!res.ok) return null
     const html = await res.text()
-    if (GTJ_PLACEHOLDER.test(html)) return { ...none, offline: true }
-    const embedded = germanTechJobsDetail(html)
-    if (embedded !== null) return { ...none, text: embedded }
-    const text = jsonLdDescription(html) ?? htmlToText(html)
-    return { ...none, text: text.length >= MIN_JD_CHARS ? text : null }
+    return { ...germanTechJobsPage(html), html }
   } catch {
-    return none
+    return null
   }
+}
+
+async function germanTechJobsJd(job: Pick<ScanJob, 'url' | 'description'>, f: Fetch): Promise<JdDetail> {
+  const none: JdDetail = { text: null, reposted: false, offline: false }
+  // The scan already read the JD from the job page when it verified the posting date.
+  if (job.description && job.description.length >= MIN_JD_CHARS) return { ...none, text: job.description }
+  const page = await fetchGermanTechJobsPage(job.url, f)
+  if (!page) return none
+  if (page.offline) return { ...none, offline: true }
+  if (page.text) return { ...none, text: page.text }
+  const text = jsonLdDescription(page.html) ?? htmlToText(page.html)
+  return { ...none, text: text.length >= MIN_JD_CHARS ? text : null }
 }
 
 async function arbeitsagenturJd(refnr: string, f: Fetch): Promise<string | null> {
@@ -160,7 +181,7 @@ export async function fetchJdDetail(
   if (job.source === 'arbeitsagentur') {
     return plain((await arbeitsagenturJd(job.sourceId, f)) ?? (await genericJd(job.url, f)))
   }
-  if (job.source === 'germantechjobs') return germanTechJobsJd(job.url, f)
+  if (job.source === 'germantechjobs') return germanTechJobsJd(job, f)
   if (job.description) {
     if (job.source === 'freehire') return plain(job.description)
     const text = htmlToText(job.description)

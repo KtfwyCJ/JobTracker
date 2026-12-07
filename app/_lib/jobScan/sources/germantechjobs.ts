@@ -1,4 +1,6 @@
 import type { ScanConfig } from '../config'
+import { fetchGermanTechJobsPage } from '../jd'
+import { pLimit } from '../limit'
 import { isTargetLocation } from '../targetLocation'
 import type { RawScanJob } from '../types'
 import { errMessage, FETCH_TIMEOUT_MS, HttpError, isoOrEmpty, summarize, type Fetch, type SourceResult } from './shared'
@@ -58,4 +60,41 @@ export async function searchGermanTechJobs(cfg: ScanConfig, f: Fetch = fetch): P
   } catch (e) {
     return summarize('germantechjobs', jobs, 0, false, errMessage(e))
   }
+}
+
+const VERIFY_CONCURRENCY = 4
+
+/**
+ * The feed's activeFrom is a periodic re-activation date, so old jobs look new. For GTJ jobs only,
+ * open the job page: use its real createdAt as postedAt (dropping jobs created before `cutoff`),
+ * drop jobs that have been taken down, and keep the JD for ranking. A page that cannot be read
+ * keeps the job with an unknown date rather than trusting the refresh date.
+ */
+export async function verifyGermanTechJobs<T extends { source: string; url: string; postedAt: string; description?: string }>(
+  jobs: T[],
+  f: Fetch,
+  cutoff: number,
+  onProgress?: (done: number, total: number) => void,
+): Promise<T[]> {
+  const targets = jobs.filter((j) => j.source === 'germantechjobs')
+  const limit = pLimit(VERIFY_CONCURRENCY)
+  const verdict = new Map<T, T | null>()
+  let done = 0
+  await Promise.all(
+    targets.map((j) =>
+      limit(async () => {
+        const page = await fetchGermanTechJobsPage(j.url, f)
+        if (!page) verdict.set(j, { ...j, postedAt: '' })
+        else if (page.offline) verdict.set(j, null)
+        else if (page.createdAt && Date.parse(page.createdAt) < cutoff) verdict.set(j, null)
+        else verdict.set(j, { ...j, postedAt: page.createdAt, ...(page.text ? { description: page.text } : {}) })
+        onProgress?.(++done, targets.length)
+      }),
+    ),
+  )
+  return jobs.flatMap((j) => {
+    if (j.source !== 'germantechjobs') return [j]
+    const v = verdict.get(j)
+    return v ? [v] : []
+  })
 }
