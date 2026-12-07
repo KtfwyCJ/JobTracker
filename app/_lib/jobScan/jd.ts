@@ -68,6 +68,18 @@ export function jsonLdDatePosted(html: string): string | null {
 
 const GREENHOUSE_JOB = /^https?:\/\/(?:job-boards|boards)\.greenhouse\.io\/([^/?#]+)\/jobs\/(\d+)/
 
+/** A Greenhouse job's real first-posted time from the public board API, or null. */
+export async function fetchGreenhouseFirstPublished(board: string, id: string, f: Fetch): Promise<string | null> {
+  try {
+    const res = await get(f, `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(board)}/jobs/${encodeURIComponent(id)}`)
+    if (!res.ok) return null
+    const first = ((await res.json()) as { first_published?: unknown }).first_published
+    return typeof first === 'string' && !Number.isNaN(Date.parse(first)) ? first : null
+  } catch {
+    return null
+  }
+}
+
 /**
  * Aggregators (Arbeitnow) date a job by when they picked it up. Follow the job's apply link to
  * the employer's own posting and read the real first-posted date: the Greenhouse API's
@@ -83,12 +95,7 @@ export async function fetchOriginalPostedDate(applyUrl: string, f: Fetch): Promi
     const location = hop.headers.get('location')
     const target = hop.status >= 300 && hop.status < 400 && location ? new URL(location, applyUrl).toString() : applyUrl
     const gh = target.match(GREENHOUSE_JOB)
-    if (gh) {
-      const res = await get(f, `https://boards-api.greenhouse.io/v1/boards/${gh[1]}/jobs/${gh[2]}`)
-      if (!res.ok) return null
-      const first = ((await res.json()) as { first_published?: unknown }).first_published
-      return typeof first === 'string' && !Number.isNaN(Date.parse(first)) ? first : null
-    }
+    if (gh) return fetchGreenhouseFirstPublished(gh[1], gh[2], f)
     if (target === applyUrl && !(hop.status >= 200 && hop.status < 300)) return null
     const page = target === applyUrl ? hop : await get(f, target)
     if (!page.ok) return null

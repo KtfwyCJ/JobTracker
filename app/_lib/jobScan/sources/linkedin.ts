@@ -77,23 +77,32 @@ export async function searchLinkedIn(cfg: ScanConfig, f: Fetch = fetch): Promise
  * LinkedIn rate-limits hard, so requests are spaced out and verification stops at the first
  * 403/429; jobs not checked (or whose page could not be read) are kept and checked again at rank time.
  */
-export async function verifyLinkedIn<T extends { source: string; sourceId: string; description?: string }>(
+/** LinkedIn job id of a LinkedIn job, or of an aggregator job that came from LinkedIn. */
+function linkedInId(j: { source: string; sourceId: string; origin?: { source: string; id: string } }): string | null {
+  if (j.source === 'linkedin') return j.sourceId
+  return j.origin?.source === 'linkedin' && j.origin.id ? j.origin.id : null
+}
+
+export async function verifyLinkedIn<
+  T extends { source: string; sourceId: string; description?: string; origin?: { source: string; id: string } },
+>(
   jobs: T[],
   f: Fetch,
   opts: { delayMs?: number; onProgress?: (done: number, total: number) => void } = {},
 ): Promise<T[]> {
   const delayMs = opts.delayMs ?? 400
-  const total = jobs.filter((j) => j.source === 'linkedin').length
+  const total = jobs.filter((j) => linkedInId(j) !== null).length
   const out: T[] = []
   let blocked = false
   let done = 0
   for (const j of jobs) {
-    if (j.source !== 'linkedin' || blocked) {
+    const id = linkedInId(j)
+    if (id === null || blocked) {
       out.push(j)
       continue
     }
     if (done > 0 && delayMs > 0) await new Promise((r) => setTimeout(r, delayMs))
-    const d = await fetchLinkedInDetail(j.sourceId, f)
+    const d = await fetchLinkedInDetail(id, f)
     opts.onProgress?.(++done, total)
     if (d.status === 'blocked') blocked = true
     if (d.status !== 'ok') out.push(j)

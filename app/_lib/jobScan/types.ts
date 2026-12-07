@@ -12,6 +12,8 @@ export interface RawScanJob {
   url: string
   postedAt: string
   description?: string
+  /** For aggregators (freehire): the original job board and its id, e.g. { source: 'greenhouse', id: 'flix:887…' }. */
+  origin?: { source: string; id: string }
 }
 
 export interface RankResult {
@@ -46,6 +48,7 @@ export interface ScanJob {
   sourceId: string
   postedAt: string
   description?: string
+  origin?: { source: string; id: string }
   fit: Fit
   selected: boolean
   preferred: boolean

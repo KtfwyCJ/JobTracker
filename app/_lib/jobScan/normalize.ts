@@ -115,6 +115,7 @@ export function mergeDuplicates(raw: RawScanJob[]): Omit<ScanJob, 'fit' | 'selec
         sourceId: r.sourceId,
         postedAt: r.postedAt,
         description: r.description || undefined,
+        ...(r.origin ? { origin: r.origin } : {}),
         preferred: isPreferredLocation(r.location),
       })
       continue

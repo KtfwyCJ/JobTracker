@@ -90,6 +90,8 @@ describe('searchFreehire', () => {
     expect(r.jobs[0].description).toContain('AKEURA')
     // real API returns an empty `url`; fall back to the apply link
     expect(r.jobs[0].url).toContain('/api/v1/go/ai-engineer-p95-mgfo2bsk')
+    expect(r.jobs[0].origin).toEqual({ source: 'greenhouse', id: 'p95:4012345' })
+    expect(r.jobs[1].origin).toEqual({ source: 'adzuna', id: 'it-jobs:5989060408' })
   })
 
   it('reports error with the message when fetch rejects', async () => {

@@ -11,6 +11,7 @@ import { errMessage } from './sources/shared'
 import { verifyGermanTechJobs } from './sources/germantechjobs'
 import { verifyLinkedIn } from './sources/linkedin'
 import { verifyArbeitnow } from './sources/arbeitnow'
+import { verifyFreehire } from './sources/freehire'
 import { isGermanText } from './lang'
 import { EMPTY_STATE, readState, writeState } from './state'
 import { isTargetLocation } from './targetLocation'
@@ -171,8 +172,13 @@ export function startScan(opts: { days?: number; since?: string } = {}, deps: Pa
         state.progress = { done, total, label: 'Checking Arbeitnow posting dates…' }
         save()
       })
+      // freehire dates Greenhouse jobs by their last update: use Greenhouse's first_published.
+      const fhChecked = await verifyFreehire(anChecked, d.fetch, cutoff, (done, total) => {
+        state.progress = { done, total, label: 'Checking freehire posting dates…' }
+        save()
+      })
       // LinkedIn reposts look new: open each candidate's page (slowly) and drop reposts.
-      const liChecked = await verifyLinkedIn(anChecked, d.fetch, {
+      const liChecked = await verifyLinkedIn(fhChecked, d.fetch, {
         onProgress: (done, total) => {
           state.progress = { done, total, label: 'Checking LinkedIn postings…' }
           save()
