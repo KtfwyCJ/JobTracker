@@ -1,5 +1,4 @@
 import { COUNTRY_CITIES, COUNTRY_SYNONYMS, FOREIGN_CITY_HINTS, countryFromLocationTail } from '../location'
-import { hasWord } from './normalize'
 
 /**
  * Strict scan-time location filter: Germany or Luxembourg only.
@@ -34,15 +33,32 @@ const FOREIGN_CITIES = [
   ...Object.entries(COUNTRY_CITIES).filter(([c]) => c !== 'germany').flatMap(([, cities]) => cities),
 ]
 
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const NOT_WORD_BEFORE = String.raw`(?<![\p{L}\p{N}])`
+const NOT_WORD_AFTER = String.raw`(?![\p{L}\p{N}])`
+
+/** One regex per list (compiled once): whole-word match of any of the words. */
+function anyWord(words: string[]): RegExp {
+  return new RegExp(`${NOT_WORD_BEFORE}(?:${words.map(escapeRe).join('|')})${NOT_WORD_AFTER}`, 'iu')
+}
+
 /**
- * Whole-word match that also skips German locative town names: "Linz am Rhein" is
+ * Like `anyWord`, but also skips German locative town names: "Linz am Rhein" is
  * not Linz, "Bernau" is not Bern.
  */
-function namesPlace(text: string, place: string): boolean {
-  if (!hasWord(text, place)) return false
-  const esc = place.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`(?<![\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])(?!\\s+(?:am|an|im|in|ob|bei|vor)\\b)`, 'iu').test(text)
+function anyPlace(places: string[]): RegExp {
+  return new RegExp(
+    `${NOT_WORD_BEFORE}(?:${places.map(escapeRe).join('|')})${NOT_WORD_AFTER}(?!\\s+(?:am|an|im|in|ob|bei|vor)\\b)`,
+    'iu',
+  )
 }
+
+const OTHER_COUNTRY_RE = anyPlace(OTHER_COUNTRY_NAMES)
+const FOREIGN_CITY_RE = anyPlace(FOREIGN_CITIES)
+const REGION_RE = anyWord(REGIONS)
+const TARGET_NAME_RE = anyWord(TARGET_NAMES)
+const LUXEMBOURG_PLACE_RE = anyWord(LUXEMBOURG_PLACES)
+const GERMAN_CITY_RE = anyWord(COUNTRY_CITIES.germany)
 
 export function isTargetLocation(location: string): boolean {
   const loc = location.trim()
@@ -52,14 +68,14 @@ export function isTargetLocation(location: string): boolean {
   const tail = countryFromLocationTail(loc)
   if (tail) return tail === 'germany'
 
-  if (OTHER_COUNTRY_NAMES.some((c) => namesPlace(loc, c))) return false
-  if (FOREIGN_CITIES.some((c) => namesPlace(loc, c))) return false
-  if (REGIONS.some((r) => hasWord(loc, r))) return false
+  if (OTHER_COUNTRY_RE.test(loc)) return false
+  if (FOREIGN_CITY_RE.test(loc)) return false
+  if (REGION_RE.test(loc)) return false
   if (OTHER_CODES.test(loc)) return false
 
-  if (TARGET_NAMES.some((c) => hasWord(loc, c)) || TARGET_CODES.test(loc)) return true
-  if (LUXEMBOURG_PLACES.some((c) => hasWord(loc, c))) return true
-  if (COUNTRY_CITIES.germany.some((c) => hasWord(loc, c))) return true
+  if (TARGET_NAME_RE.test(loc) || TARGET_CODES.test(loc)) return true
+  if (LUXEMBOURG_PLACE_RE.test(loc)) return true
+  if (GERMAN_CITY_RE.test(loc)) return true
 
   // German locative town names not in the city list ("Ludwigshafen am Rhein (Remote)").
   if (LOCATIVE_TOWN.test(loc)) return true

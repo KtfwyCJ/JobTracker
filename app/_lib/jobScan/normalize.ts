@@ -41,9 +41,16 @@ const PREFERRED = ['berlin', 'munich', 'münchen', ...BW_CITIES]
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+// Compiled once per word: these run for every location of every scanned job.
+const WORD_RE = new Map<string, RegExp>()
 /** Whole-word/phrase match (case-insensitive); letters and digits are the word characters. */
 export function hasWord(text: string, word: string): boolean {
-  return new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(word)}(?![\\p{L}\\p{N}])`, 'iu').test(text)
+  let re = WORD_RE.get(word)
+  if (!re) {
+    re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(word)}(?![\\p{L}\\p{N}])`, 'iu')
+    WORD_RE.set(word, re)
+  }
+  return re.test(text)
 }
 
 export function normalizeTitle(s: string): string {
