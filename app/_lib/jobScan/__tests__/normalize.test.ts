@@ -40,6 +40,32 @@ describe('normalize', () => {
     expect(normalizeCompany('Foo Ltd')).toBe('foo')
   })
 
+  it('normalizeCompany strips German/EU legal forms at the end only', () => {
+    const cases: Record<string, string> = {
+      'Foo SE & Co. KG': 'foo',
+      'Foo GmbH & Co. KG': 'foo',
+      'Foo GmbH & Co KG': 'foo',
+      'Foo KGaA': 'foo',
+      'Henkel AG & Co. KGaA': 'henkel',
+      'Foo mbH': 'foo',
+      'Foo Beteiligungs mbH': 'foo beteiligungs',
+      'Foo UG (haftungsbeschränkt)': 'foo',
+      'Foo UG': 'foo',
+      'Foo e.V.': 'foo',
+      'Foo S.A.': 'foo',
+      'Foo S.à r.l.': 'foo',
+      'Foo Sàrl': 'foo',
+      'Foo B.V.': 'foo',
+      'Foo, Inc.': 'foo',
+      'SE Ranking': 'se ranking',
+      'AG Insights GmbH': 'ag insights',
+      'KG Labs': 'kg labs',
+      'Inc Media Group': 'inc media group',
+      'SE': 'se',
+    }
+    for (const [input, want] of Object.entries(cases)) expect(normalizeCompany(input), input).toBe(want)
+  })
+
   it('isGermanTitle', () => {
     for (const t of ['Softwareentwickler (m/w/d)', 'Werkstudent Frontend', 'Fullstack Entwickler', 'KI-Ingenieur', 'Leiter Softwareentwicklung', 'Praktikum AI']) {
       expect(isGermanTitle(t), t).toBe(true)

@@ -11,7 +11,20 @@ const GENDER_SUFFIX = new RegExp(
   ].join('|'),
   'gi',
 )
-const LEGAL_SUFFIX = /\b(?:gmbh\s*&\s*co\.?\s*kg|gmbh|ag|se|kg|inc\.?|ltd\.?|llc|corp\.?)(?=\s|,|$)/gi
+// Legal forms, matched only at the end of a (lowercased) name and only after a space or comma,
+// so a leading/mid-name token stays ("SE Ranking" -> "se ranking"). Longer forms come first.
+const LEGAL_FORM = [
+  String.raw`(?:gmbh|se|ag)\s*&\s*co\.?\s*kgaa`,
+  String.raw`(?:gmbh|se|ag)\s*&\s*co\.?\s*kg`,
+  String.raw`ug\s*\(haftungsbeschränkt\)`,
+  String.raw`s\.\s*à\s*r\.\s*l\.?`,
+  String.raw`s[àa]rl`,
+  String.raw`e\.\s*v\.?`,
+  String.raw`s\.\s*a\.?`,
+  String.raw`b\.\s*v\.?`,
+  'kgaa', 'gmbh', 'mbh', 'ag', 'se', 'kg', 'ug', String.raw`inc\.?`, String.raw`ltd\.?`, 'llc', String.raw`corp\.?`,
+].join('|')
+const LEGAL_SUFFIX = new RegExp(String.raw`[\s,]+(?:${LEGAL_FORM})\s*$`, 'i')
 
 const GERMAN_WORDS = [
   'entwickler', 'softwareentwickler', 'ingenieur', 'werkstudent', 'praktikum', 'praktikant',
@@ -38,7 +51,12 @@ export function normalizeTitle(s: string): string {
 }
 
 export function normalizeCompany(s: string): string {
-  return s.toLowerCase().replace(LEGAL_SUFFIX, ' ').replace(/[,\s]+/g, ' ').trim()
+  let name = s.toLowerCase().trim()
+  for (let prev = ''; prev !== name; ) {
+    prev = name
+    name = name.replace(LEGAL_SUFFIX, '')
+  }
+  return name.replace(/[,\s]+/g, ' ').trim()
 }
 
 export function dedupeKey(company: string, title: string): string {
