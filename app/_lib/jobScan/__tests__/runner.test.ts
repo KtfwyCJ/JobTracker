@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { CallModel } from '../../resume/llm'
 import { readLog, writeLog, type LogRow } from '../log'
-import { BusyError, currentState, push, startRank, startScan, __resetRunnerForTests, type RunnerDeps } from '../runner'
+import { BusyError, RefusedError, currentState, markPushed, push, startRank, startScan, __resetRunnerForTests, type RunnerDeps } from '../runner'
 import { EMPTY_STATE, readState, writeState } from '../state'
 import type { SourceResult } from '../sources'
 import type { RawScanJob, ScanSource, ScanState } from '../types'
@@ -260,7 +260,8 @@ describe('startRank', () => {
     const s = readState(root)
     expect(c.calls.rank).toEqual([])
     expect(s.jobs[0].rankError).toBe('JD 获取失败')
-    expect(s.phase).toBe('ranked')
+    // nothing got a score → back to 'scanned', so no empty digest can be pushed
+    expect(s.phase).toBe('scanned')
   })
 
   it('resumes from an interrupted state', async () => {
@@ -307,7 +308,7 @@ describe('push', () => {
     expect(s.pushedAt).toBe(NOW.toISOString())
     expect(readLog(root).every((r) => r.pushedAt === '2026-12-07')).toBe(true)
 
-    await expect(push(deps({ send }))).rejects.toThrow('没有可推送的排序结果')
+    await expect(push(deps({ send }))).rejects.toThrow('本批已推送')
     expect(sent).toHaveLength(1)
   })
 
@@ -322,5 +323,153 @@ describe('push', () => {
     expect(s.error).toBe('smtp down')
     expect(fs.readFileSync(path.join(root, 'job-scan', 'job-scan-log.md'), 'utf8')).toBe(before)
     await expect(startScan(deps())).resolves.toBeUndefined()
+  })
+})
+
+describe('guards against double pushes', () => {
+  const MAIL = { subject: '', html: '', text: '' }
+  async function rankedBatch(titles = ['Software Engineer', 'AI Engineer']) {
+    await scanned(titles)
+    await startRank('all', deps())
+  }
+  function spySend() {
+    const mails: typeof MAIL[] = []
+    return { mails, send: async (m: typeof MAIL) => { mails.push(m) } }
+  }
+
+  it('push refuses when the batch already has pushedAt', async () => {
+    await rankedBatch()
+    writeState({ ...readState(root), pushedAt: NOW.toISOString() }, root)
+    const { mails, send } = spySend()
+    await expect(push(deps({ send }))).rejects.toThrow('本批已推送')
+    expect(mails).toHaveLength(0)
+    await expect(startScan(deps())).resolves.toBeUndefined() // flag released
+  })
+
+  it('push skips jobs whose log row is already pushed', async () => {
+    await rankedBatch()
+    writeLog(readLog(root).map((r) => (r.title === 'AI Engineer' ? { ...r, pushedAt: '2026-12-01' } : r)), root)
+    const { mails, send } = spySend()
+    await expect(push(deps({ send }))).resolves.toEqual({ sent: 1 })
+    expect(mails[0].text).toContain('Software Engineer')
+    expect(mails[0].text).not.toContain('AI Engineer')
+    expect(readLog(root).find((r) => r.title === 'AI Engineer')!.pushedAt).toBe('2026-12-01')
+  })
+
+  it('push refuses with 没有可推送的岗位 when nothing is pushable', async () => {
+    await rankedBatch()
+    writeLog(readLog(root).map((r) => ({ ...r, pushedAt: '2026-12-01' })), root)
+    const { mails, send } = spySend()
+    await expect(push(deps({ send }))).rejects.toThrow(RefusedError)
+    expect(mails).toHaveLength(0)
+    expect(readState(root).phase).toBe('ranked')
+  })
+
+  it('rank of only excluded jobs still counts as ranked, but push refuses an all-excluded batch', async () => {
+    await scanned(['Software Engineer'])
+    const call: CallModel = async () => ({ ...rankOut(), language: { verdict: 'FAIL', quote: 'fließend Deutsch' } })
+    await startRank('all', deps({ call }))
+    expect(readState(root).phase).toBe('ranked')
+    const { mails, send } = spySend()
+    await expect(push(deps({ send }))).rejects.toThrow('没有可推送的岗位')
+    expect(mails).toHaveLength(0)
+  })
+
+  it('an interrupted scan does not resurrect the previous (pushed) batch', async () => {
+    await rankedBatch()
+    await push(deps())
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const run = startScan(deps({ sources: { freehire: async () => { await gate; return ok('freehire', [])() } } }))
+    const during = readState(root)
+    expect(during).toMatchObject({ phase: 'scanning', jobs: [], batchId: null, pushedAt: null })
+    // simulate the server dying mid-scan: the flag is gone, the file still says scanning
+    __resetRunnerForTests()
+    const seen = currentState(deps())
+    expect(seen).toMatchObject({ phase: 'interrupted', interruptedFrom: 'scanning', jobs: [] })
+    expect(readState(root)).not.toHaveProperty('interruptedFrom')
+
+    const c = fakeCall()
+    await startRank('all', deps({ call: c.call }))
+    expect(c.calls.rank).toEqual([])
+    expect(readState(root)).toMatchObject({ phase: 'scanning', error: '上次扫描被中断，请重新扫描' })
+    const { mails, send } = spySend()
+    await expect(push(deps({ send }))).rejects.toThrow()
+    expect(mails).toHaveLength(0)
+    release()
+    await run.catch(() => {})
+  })
+
+  it('a failed scan restores the prior batch from memory', async () => {
+    await rankedBatch()
+    const prior = readState(root)
+    fs.rmSync(path.join(root, 'job-scan', 'job-scan-log.md'))
+    fs.mkdirSync(path.join(root, 'job-scan', 'job-scan-log.md'))
+    await startScan(deps({ sources: { freehire: ok('freehire', [raw({ company: 'New' })]) } }))
+    const s = readState(root)
+    expect(s.jobs).toEqual(prior.jobs)
+    expect(s.batchId).toBe(prior.batchId)
+    expect(s.phase).toBe('ranked')
+    expect(s.error).toBeTruthy()
+  })
+
+  it('rank refuses a leftover pushing phase', async () => {
+    await rankedBatch()
+    writeState({ ...readState(root), phase: 'pushing' }, root)
+    expect(currentState(deps())).toMatchObject({ phase: 'interrupted', interruptedFrom: 'pushing' })
+    const c = fakeCall()
+    await startRank('all', deps({ call: c.call }))
+    expect(c.calls.rank).toEqual([])
+    expect(readState(root)).toMatchObject({ phase: 'pushing', error: '上次推送结果未知，请检查邮箱' })
+  })
+
+  it('rank resumes a leftover ranking phase (interruptedFrom ranking)', async () => {
+    await scanned(['Software Engineer'])
+    writeState({ ...readState(root), phase: 'ranking' }, root)
+    expect(currentState(deps()).interruptedFrom).toBe('ranking')
+    await startRank('all', deps())
+    expect(readState(root).phase).toBe('ranked')
+  })
+
+  it('markPushed records a leftover push without sending', async () => {
+    await rankedBatch()
+    writeState({ ...readState(root), phase: 'pushing' }, root)
+    expect(markPushed(deps())).toEqual({ marked: 2 })
+    const s = readState(root)
+    expect(s.phase).toBe('pushed')
+    expect(s.pushedAt).toBe(NOW.toISOString())
+    expect(readLog(root).every((r) => r.pushedAt === '2026-12-07')).toBe(true)
+    expect(() => markPushed(deps())).toThrow()
+    await expect(startScan(deps())).resolves.toBeUndefined() // flag released
+  })
+
+  it('markPushed refuses unless the push outcome is unknown, and when busy', async () => {
+    await rankedBatch()
+    expect(() => markPushed(deps())).toThrow('没有待确认的推送')
+    writeState({ ...readState(root), phase: 'pushing', pushedAt: NOW.toISOString() }, root)
+    expect(() => markPushed(deps())).toThrow('本批已推送')
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const run = startScan(deps({ sources: { freehire: async () => { await gate; return ok('freehire', [])() } } }))
+    expect(() => markPushed(deps())).toThrow(BusyError)
+    release()
+    await run
+  })
+
+  it('a bookkeeping failure after a successful send resolves with a warning', async () => {
+    await rankedBatch()
+    const mails: typeof MAIL[] = []
+    const send = async (m: typeof MAIL) => {
+      mails.push(m)
+      // make the next state write fail (its temp path is now a directory)
+      fs.mkdirSync(path.join(root, 'job-scan', 'state.json.tmp'))
+    }
+    const r = await push(deps({ send }))
+    expect(r.sent).toBe(2)
+    expect(r.warning).toMatch(/^邮件已发送，但记录失败: /)
+    expect(mails).toHaveLength(1)
+    // the log was written first, so a retry cannot re-send these jobs
+    expect(readLog(root).every((r) => r.pushedAt === '2026-12-07')).toBe(true)
+    await expect(startScan(deps())).resolves.toBeUndefined() // flag released
   })
 })

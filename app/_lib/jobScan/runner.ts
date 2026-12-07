@@ -11,7 +11,7 @@ import { SOURCES, type Fetch, type SourceResult } from './sources'
 import { errMessage } from './sources/shared'
 import { EMPTY_STATE, readState, writeState } from './state'
 import { triageTitles } from './triage'
-import type { Fit, Phase, ScanJob, ScanSource, ScanState } from './types'
+import type { Fit, Phase, RunningPhase, ScanJob, ScanSource, ScanState } from './types'
 
 export interface RunnerDeps {
   root: string
@@ -29,7 +29,16 @@ export class BusyError extends Error {
   }
 }
 
+/** A request the current state does not allow (maps to HTTP 400). */
+export class RefusedError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'RefusedError'
+  }
+}
+
 const RUNNING_PHASES: Phase[] = ['scanning', 'ranking', 'pushing']
+const isRunningPhase = (p: Phase): p is RunningPhase => RUNNING_PHASES.includes(p)
 const SOURCE_LABELS: Record<ScanSource, string> = {
   linkedin: 'LinkedIn',
   freehire: 'Freehire',
@@ -75,7 +84,7 @@ function claim(): void {
 
 export function currentState(deps: Partial<RunnerDeps> = {}): ScanState {
   const s = readState(resolveDeps(deps).root)
-  if (RUNNING_PHASES.includes(s.phase) && !isRunning()) return { ...s, phase: 'interrupted' }
+  if (isRunningPhase(s.phase) && !isRunning()) return { ...s, phase: 'interrupted', interruptedFrom: s.phase }
   return s
 }
 
@@ -87,7 +96,17 @@ export function startScan(deps: Partial<RunnerDeps> = {}): Promise<void> {
   const entries = Object.entries(d.sources) as [ScanSource, NonNullable<RunnerDeps['sources'][ScanSource]>][]
   try {
     prior = readState(d.root)
-    state = { ...prior, phase: 'scanning', error: null, progress: { done: 0, total: entries.length, label: '抓取中…' } }
+    // Drop the old batch from disk while scanning: if this run dies, nothing from the
+    // previous batch (possibly already pushed) can be ranked or pushed again.
+    state = {
+      ...prior,
+      batchId: null,
+      jobs: [],
+      pushedAt: null,
+      phase: 'scanning',
+      error: null,
+      progress: { done: 0, total: entries.length, label: '抓取中…' },
+    }
     writeState(state, d.root)
   } catch (e) {
     g.__jobScanRunning = false
@@ -184,6 +203,14 @@ function tryWrite(s: ScanState, root: string): void {
 
 const RANKABLE: Phase[] = ['scanned', 'ranked', 'interrupted']
 
+/** Why rank must not start from this on-disk phase (null = may start). */
+export function rankRefusal(phase: Phase): string | null {
+  if (phase === 'scanning') return '上次扫描被中断，请重新扫描'
+  if (phase === 'pushing') return '上次推送结果未知，请检查邮箱'
+  if (phase === 'ranking') return null
+  return RANKABLE.includes(phase) ? null : `当前阶段无法排序: ${phase}`
+}
+
 export function startRank(keys: string[] | 'all', deps: Partial<RunnerDeps> = {}): Promise<void> {
   const d = resolveDeps(deps)
   claim()
@@ -192,12 +219,14 @@ export function startRank(keys: string[] | 'all', deps: Partial<RunnerDeps> = {}
   try {
     state = readState(d.root)
     // We hold the flag, so any running phase on disk is left over from a dead run.
-    if (RUNNING_PHASES.includes(state.phase)) state.phase = 'interrupted'
-    if (!RANKABLE.includes(state.phase)) {
-      tryWrite({ ...state, error: `当前阶段无法排序: ${state.phase}` }, d.root)
+    const refusal = rankRefusal(state.phase)
+    if (refusal) {
+      // Keep the on-disk phase so currentState() still reports where the dead run stopped.
+      tryWrite({ ...state, error: refusal }, d.root)
       g.__jobScanRunning = false
       return Promise.resolve()
     }
+    if (isRunningPhase(state.phase)) state.phase = 'interrupted'
     if (keys !== 'all') {
       const wanted = new Set(keys)
       state.jobs = state.jobs.map((j) => ({ ...j, selected: wanted.has(j.key) }))
@@ -246,7 +275,8 @@ export function startRank(keys: string[] | 'all', deps: Partial<RunnerDeps> = {}
         ),
       )
 
-      state = { ...state, jobs: sortRanked(state.jobs), phase: 'ranked', progress: null }
+      // Nothing scored (all JD/rank failures) → stay 'scanned' so an empty digest can't be pushed.
+      state = { ...state, jobs: sortRanked(state.jobs), phase: fallbackPhase(), progress: null }
       save()
 
       const log = readLog(d.root)
@@ -278,13 +308,38 @@ export function startRank(keys: string[] | 'all', deps: Partial<RunnerDeps> = {}
   })()
 }
 
-export function push(deps: Partial<RunnerDeps> = {}): Promise<{ sent: number }> {
+/** Ranked, not excluded, and not already marked pushed in the log. */
+function pushableJobs(jobs: ScanJob[], log: LogRow[]): ScanJob[] {
+  const done = new Set(log.filter((r) => r.pushedAt).map((r) => dedupeKey(r.company, r.title)))
+  return jobs.filter((j) => j.rank && !j.rankError && !j.rank.excluded && !done.has(dedupeKey(j.company, j.title)))
+}
+
+/** Mark `pushed` as sent: log first (the dedupe source of truth), then state. */
+function recordPushed(state: ScanState, pushed: ScanJob[], now: Date, root: string): ScanState {
+  const date = ymd(now)
+  const keys = new Set(pushed.map((j) => dedupeKey(j.company, j.title)))
+  writeLog(readLog(root).map((r) => (keys.has(dedupeKey(r.company, r.title)) ? { ...r, pushedAt: date } : r)), root)
+  const next: ScanState = { ...state, phase: 'pushed', progress: null, error: null, pushedAt: now.toISOString() }
+  writeState(next, root)
+  return next
+}
+
+export interface PushResult {
+  sent: number
+  warning?: string
+}
+
+export function push(deps: Partial<RunnerDeps> = {}): Promise<PushResult> {
   const d = resolveDeps(deps)
   claim()
   let state: ScanState
+  let pushed: ScanJob[]
   try {
     state = readState(d.root)
-    if (state.phase !== 'ranked') throw new Error('没有可推送的排序结果')
+    if (state.pushedAt) throw new RefusedError('本批已推送')
+    if (state.phase !== 'ranked') throw new RefusedError('没有可推送的排序结果')
+    pushed = pushableJobs(state.jobs, readLog(d.root))
+    if (pushed.length === 0) throw new RefusedError('没有可推送的岗位')
     state = { ...state, phase: 'pushing', error: null, progress: { done: 0, total: 1, label: '发送邮件…' } }
     writeState(state, d.root)
   } catch (e) {
@@ -295,23 +350,43 @@ export function push(deps: Partial<RunnerDeps> = {}): Promise<{ sent: number }> 
   return (async () => {
     try {
       const now = d.now()
-      const date = ymd(now)
-      const pushed = state.jobs.filter((j) => j.rank && !j.rankError && !j.rank.excluded)
+      const pushedKeys = new Set(pushed.map((j) => j.key))
+      // Already-pushed jobs stay out of the mail entirely; excluded ones still get their one-line reason.
+      const mailJobs = state.jobs.filter((j) => pushedKeys.has(j.key) || j.rank?.excluded)
       try {
-        await d.send(buildEmail(state.jobs, date, loadProfilePrompt(d.root).careerGoalsMissing))
+        await d.send(buildEmail(mailJobs, ymd(now), loadProfilePrompt(d.root).careerGoalsMissing))
       } catch (e) {
         tryWrite({ ...state, phase: 'ranked', progress: null, error: errMessage(e) }, d.root)
         throw e
       }
-      state = { ...state, phase: 'pushed', progress: null, pushedAt: now.toISOString() }
-      writeState(state, d.root)
-
-      const keys = new Set(pushed.map((j) => dedupeKey(j.company, j.title)))
-      const log = readLog(d.root).map((r) => (keys.has(dedupeKey(r.company, r.title)) ? { ...r, pushedAt: date } : r))
-      writeLog(log, d.root)
+      // The mail is out: from here on a failure must never be reported as a send failure.
+      try {
+        recordPushed(state, pushed, now, d.root)
+      } catch (e) {
+        return { sent: pushed.length, warning: `邮件已发送，但记录失败: ${errMessage(e)}` }
+      }
       return { sent: pushed.length }
     } finally {
       g.__jobScanRunning = false
     }
   })()
+}
+
+/**
+ * Resolve a push whose outcome is unknown (server died in 'pushing'): the user checked
+ * their inbox and confirms it arrived. Same bookkeeping as a successful push, no mail.
+ */
+export function markPushed(deps: Partial<RunnerDeps> = {}): { marked: number } {
+  const d = resolveDeps(deps)
+  claim()
+  try {
+    const state = readState(d.root)
+    if (state.pushedAt) throw new RefusedError('本批已推送')
+    if (state.phase !== 'pushing') throw new RefusedError('没有待确认的推送')
+    const pushed = pushableJobs(state.jobs, readLog(d.root))
+    recordPushed(state, pushed, d.now(), d.root)
+    return { marked: pushed.length }
+  } finally {
+    g.__jobScanRunning = false
+  }
 }

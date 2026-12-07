@@ -56,6 +56,7 @@ export interface SourceStatusEntry {
   error?: string
 }
 
+export type RunningPhase = 'scanning' | 'ranking' | 'pushing'
 export type Phase = 'idle' | 'scanning' | 'scanned' | 'ranking' | 'ranked' | 'pushing' | 'pushed' | 'interrupted'
 
 export interface ScanState {
@@ -67,4 +68,6 @@ export interface ScanState {
   jobs: ScanJob[]
   pushedAt: string | null
   error: string | null
+  /** Only on currentState()'s copy: the running phase a dead run left on disk. Never persisted. */
+  interruptedFrom?: RunningPhase
 }

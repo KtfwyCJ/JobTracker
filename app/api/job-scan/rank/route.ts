@@ -1,5 +1,5 @@
 import { after } from 'next/server'
-import { BusyError, currentState, isRunning, startRank } from '../../../_lib/jobScan/runner'
+import { BusyError, currentState, isRunning, rankRefusal, startRank } from '../../../_lib/jobScan/runner'
 
 const RANKABLE = ['scanned', 'ranked', 'interrupted']
 
@@ -17,13 +17,16 @@ export async function POST(request: Request) {
   else return Response.json({ error: '需要 { all: true } 或非空的 { keys: string[] }' }, { status: 400 })
 
   if (isRunning()) return Response.json({ error: '已有任务在运行' }, { status: 409 })
-  let phase: string
+  let state: ReturnType<typeof currentState>
   try {
-    phase = currentState().phase
+    state = currentState()
   } catch (e) {
     return Response.json({ error: `状态文件损坏: ${e instanceof Error ? e.message : String(e)}` }, { status: 500 })
   }
-  if (!RANKABLE.includes(phase)) {
+  // A dead scan/push must not be ranked over (old batch / unknown send outcome).
+  const interrupted = state.interruptedFrom ? rankRefusal(state.interruptedFrom) : null
+  if (interrupted) return Response.json({ error: interrupted }, { status: 400 })
+  if (!RANKABLE.includes(state.phase)) {
     return Response.json({ error: '当前没有可排序的扫描结果' }, { status: 400 })
   }
   try {
