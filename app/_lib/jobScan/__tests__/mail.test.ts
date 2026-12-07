@@ -115,3 +115,45 @@ describe('buildEmail', () => {
     expect(html).toContain('href="https://x.com/?a=1&amp;b=&quot;2&quot;"')
   })
 })
+
+describe('buildEmail summary table', () => {
+  const jobs = [
+    job('Low', { company: 'Beta GmbH' }, { total: 50, grade: 'Weak Fit' }),
+    job('High', { company: 'Alpha AG' }, { total: 92, grade: 'Strong Fit' }),
+    job('Gone', {}, { excluded: true, excludedReason: '需要德语 C1' }),
+  ]
+
+  it('opens the html with a job / company / link table in ranked order, before the details', () => {
+    const { html } = buildEmail(jobs, '2026-12-07', false)
+    const table = html.slice(html.indexOf('<table'), html.indexOf('</table>'))
+    expect(html.indexOf('<table')).toBeGreaterThan(-1)
+    for (const h of ['岗位', '公司', '链接']) expect(table).toContain(h)
+    expect(table.indexOf('High')).toBeLessThan(table.indexOf('Low'))
+    expect(table).toContain('Alpha AG')
+    expect(table).toContain('href="https://example.com/High"')
+    expect(table).not.toContain('Gone')
+    // table comes before the first detail block
+    expect(html.indexOf('</table>')).toBeLessThan(html.indexOf('优势'))
+  })
+
+  it('puts a numbered summary at the top of the text version', () => {
+    const { text } = buildEmail(jobs, '2026-12-07', false)
+    const lines = text.split('\n')
+    const first = lines.findIndex((l) => l.startsWith('1. '))
+    expect(lines[first]).toBe('1. High — Alpha AG — https://example.com/High')
+    expect(lines[first + 1]).toBe('2. Low — Beta GmbH — https://example.com/Low')
+    expect(first).toBeLessThan(lines.findIndex((l) => l.startsWith('[92]')))
+  })
+
+  it('escapes table cells', () => {
+    const { html } = buildEmail([job('<b>x</b>', { company: 'A&B' }, { total: 80 })], '2026-12-07', false)
+    const table = html.slice(html.indexOf('<table'), html.indexOf('</table>'))
+    expect(table).toContain('&lt;b&gt;x&lt;/b&gt;')
+    expect(table).toContain('A&amp;B')
+  })
+
+  it('has no table when there are no results', () => {
+    const { html } = buildEmail([jobs[2]], '2026-12-07', false)
+    expect(html).not.toContain('<table')
+  })
+})
