@@ -74,6 +74,18 @@ export function filterByAge(jobs: ScanJob[], maxDays: number | null, now: Date):
   return { visible, hiddenUndated }
 }
 
+/** Tick bookkeeping for the unranked list: the counter covers visible rows only; Rank uses every ticked unranked job. */
+export function tickSummary(unranked: ScanJob[], visible: ScanJob[], ticked: Set<string>) {
+  const tickedKeys = unranked.filter((j) => ticked.has(j.key)).map((j) => j.key)
+  const visibleTicked = visible.filter((j) => ticked.has(j.key)).length
+  return {
+    tickedKeys,
+    visibleTicked,
+    hiddenTicked: tickedKeys.length - visibleTicked,
+    counter: `已选 ${visibleTicked} / ${visible.length}`,
+  }
+}
+
 export function sourceBadge(s: SourceStatusEntry): { text: string; tone: 'ok' | 'warn' | 'error'; title: string | undefined } {
   const label = sourceLabel(s.source)
   if (s.status === 'ok') {

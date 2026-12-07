@@ -16,6 +16,7 @@ import {
   showPushConfirm,
   sourceBadge,
   sourceLabel,
+  tickSummary,
 } from './jobScanView'
 
 type PanelState = ScanState & { running: boolean; mailMissing: string[]; careerGoalsMissing: boolean }
@@ -132,9 +133,7 @@ export default function JobScanPanel() {
   const now = new Date()
   const fitVisible = groups.unranked.filter((j) => fits.has(j.fit))
   const { visible, hiddenUndated: hiddenUndatedUnranked } = filterByAge(fitVisible, ageDays, now)
-  const tickedKeys = groups.unranked.filter((j) => ticked.has(j.key)).map((j) => j.key)
-  const visibleTicked = visible.filter((j) => ticked.has(j.key)).length
-  const hiddenTicked = tickedKeys.length - visibleTicked
+  const { tickedKeys, hiddenTicked, counter } = tickSummary(groups.unranked, visible, ticked)
   const rankedAge = filterByAge(groups.ranked, ageDays, now)
   const excludedAge = filterByAge(groups.excluded, ageDays, now)
   const hiddenUndated = hiddenUndatedUnranked + rankedAge.hiddenUndated + excludedAge.hiddenUndated
@@ -333,7 +332,7 @@ export default function JobScanPanel() {
                   </button>
                 ))}
                 <AgeChips value={ageDays} onChange={setAgeDays} hiddenUndated={hiddenUndated} />
-                <span className="text-zinc-500">已选 {tickedKeys.length} / {visible.length}</span>
+                <span className="text-zinc-500">{counter}</span>
                 <div className="ml-auto flex gap-2">
                   <button
                     onClick={() => void post('/api/job-scan/rank', { keys: tickedKeys })}

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   formatScanTime, sourceLabel, groupJobs, pushStatusText, locationText, rankMarkers,
-  formatPosted, filterByAge, sourceBadge, rankAllNeedsConfirm, interruptedNotice, showPushConfirm, SCAN_WINDOWS,
+  formatPosted, filterByAge, sourceBadge, rankAllNeedsConfirm, interruptedNotice, showPushConfirm, SCAN_WINDOWS, tickSummary,
 } from '../../../_components/explore/jobScanView'
 import type { ScanJob } from '../types'
 
@@ -136,5 +136,16 @@ describe('jobScanView', () => {
       const future = job({ key: 'fut', postedAt: ago(-5) })
       expect(keys(filterByAge([edge, over, future], 1, now))).toEqual(['edge', 'fut'])
     })
+  })
+})
+
+describe('tickSummary', () => {
+  it('counter shows visible ticks over visible rows; Rank keys still include hidden ticks', () => {
+    const a = job({ key: 'a' }), b = job({ key: 'b' }), c = job({ key: 'c' })
+    const s = tickSummary([a, b, c], [a, b], new Set(['a', 'c', 'gone']))
+    expect(s.tickedKeys).toEqual(['a', 'c'])
+    expect(s.visibleTicked).toBe(1)
+    expect(s.hiddenTicked).toBe(1)
+    expect(s.counter).toBe('已选 1 / 2')
   })
 })
