@@ -92,6 +92,37 @@ async function linkedinJd(id: string, f: Fetch): Promise<JdDetail> {
   }
 }
 
+/** GermanTechJobs pages are client-rendered; the job is embedded as `window.__detailedJob = {...}`. */
+export function germanTechJobsDetail(html: string): string | null {
+  const raw = html.match(/window\.__detailedJob\s*=\s*(\{[\s\S]*?\})\s*;?\s*<\/script>/)?.[1]
+  if (!raw) return null
+  try {
+    const d = JSON.parse(raw) as Record<string, unknown>
+    const parts = ['description', 'responsibilitiesTextArea', 'requirementsMustTextArea']
+      .map((k) => (typeof d[k] === 'string' ? htmlToText(d[k] as string) : ''))
+      .filter(Boolean)
+    const text = parts.join('\n\n')
+    return text.length >= MIN_JD_CHARS ? text : null
+  } catch {
+    return null
+  }
+}
+
+async function germanTechJobsJd(url: string, f: Fetch): Promise<string | null> {
+  if (!url) return null
+  try {
+    const res = await get(f, url)
+    if (!res.ok) return null
+    const html = await res.text()
+    const embedded = germanTechJobsDetail(html)
+    if (embedded !== null) return embedded
+    const text = jsonLdDescription(html) ?? htmlToText(html)
+    return text.length >= MIN_JD_CHARS ? text : null
+  } catch {
+    return null
+  }
+}
+
 async function arbeitsagenturJd(refnr: string, f: Fetch): Promise<string | null> {
   try {
     const id = Buffer.from(refnr).toString('base64')
@@ -122,6 +153,7 @@ export async function fetchJdDetail(
   if (job.source === 'arbeitsagentur') {
     return plain((await arbeitsagenturJd(job.sourceId, f)) ?? (await genericJd(job.url, f)))
   }
+  if (job.source === 'germantechjobs') return plain(await germanTechJobsJd(job.url, f))
   if (job.description) {
     if (job.source === 'freehire') return plain(job.description)
     const text = htmlToText(job.description)

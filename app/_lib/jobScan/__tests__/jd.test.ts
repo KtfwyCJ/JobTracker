@@ -132,3 +132,22 @@ describe('fetchJdDetail', () => {
     expect(d).toEqual({ text: 'the jd', reposted: false })
   })
 })
+
+describe('germantechjobs JD', () => {
+  it('reads the JD from the embedded window.__detailedJob JSON', async () => {
+    const { f, calls } = fakeFetch(() => new Response(fx('germantechjobs-job.html')))
+    const jd = await fetchJd(
+      { source: 'germantechjobs', sourceId: 'x', url: 'https://germantechjobs.de/jobs/Femna-Health-AI-Engineer-mwd' },
+      f
+    )
+    expect(calls).toEqual(['https://germantechjobs.de/jobs/Femna-Health-AI-Engineer-mwd'])
+    expect(jd).toContain('Wir sind FEMNA')
+    expect(jd).toContain('Mehrjährige Erfahrung als AI Engineer')
+    expect(jd).not.toContain('enable JavaScript')
+    expect(jd).not.toContain('<')
+  })
+  it('returns null when the page has no embedded job and no readable text', async () => {
+    const { f } = fakeFetch(() => new Response('<html><body>You need to enable JavaScript</body></html>'))
+    expect(await fetchJd({ source: 'germantechjobs', sourceId: 'x', url: 'https://germantechjobs.de/jobs/y' }, f)).toBeNull()
+  })
+})
