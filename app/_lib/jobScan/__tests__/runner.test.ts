@@ -327,6 +327,19 @@ describe('startRank', () => {
     expect(row).toMatchObject({ score: null, grade: 'Reposted' })
   })
 
+  it('excludes an offline GermanTechJobs job without calling the model', async () => {
+    const gone = raw({ source: 'germantechjobs', title: 'Frontend Engineer', url: 'https://germantechjobs.de/jobs/Gone', description: undefined })
+    await startScan({}, deps({ sources: { germantechjobs: ok('germantechjobs', [gone]), freehire: ok('freehire', [raw({ title: 'AI Engineer' })]) } }))
+    const listing = '<script>window.__detailedJob = "JOB_PLACEHOLDER"</script>'
+    const c = fakeCall()
+    await startRank('all', deps({ call: c.call, fetch: (async () => new Response(listing)) as unknown as typeof fetch }))
+    expect(c.calls.rank).toEqual(['AI Engineer'])
+    const fe = readState(root).jobs.find((j) => j.title === 'Frontend Engineer')!
+    expect(fe.rank).toMatchObject({ excluded: true, offline: true, excludedReason: '岗位已下线' })
+    expect(fe.rankError).toBeUndefined()
+    expect(readLog(root).find((r) => r.title === 'Frontend Engineer')).toMatchObject({ score: null, grade: 'Offline' })
+  })
+
   it('never pushes a reposted job', async () => {
     const li = raw({ source: 'linkedin', sourceId: '123', title: 'Frontend Engineer', description: undefined })
     await startScan({}, deps({ sources: { linkedin: ok('linkedin', [li]), freehire: ok('freehire', [raw({ title: 'AI Engineer' })]) } }))

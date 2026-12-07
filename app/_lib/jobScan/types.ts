@@ -32,6 +32,8 @@ export interface RankResult {
   urgent: boolean
   /** LinkedIn marked the posting "Reposted" — excluded without a model call. */
   reposted?: boolean
+  /** The job page is gone (taken down) — excluded without a model call. */
+  offline?: boolean
 }
 
 export interface ScanJob {

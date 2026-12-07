@@ -151,3 +151,18 @@ describe('germantechjobs JD', () => {
     expect(await fetchJd({ source: 'germantechjobs', sourceId: 'x', url: 'https://germantechjobs.de/jobs/y' }, f)).toBeNull()
   })
 })
+
+describe('germantechjobs offline job', () => {
+  it('flags a job page that was redirected to a category listing', async () => {
+    const listing = '<html><body><div id="root"></div><script>window.__detailedJob = "JOB_PLACEHOLDER"</script></body></html>'
+    const { f } = fakeFetch(() => new Response(listing))
+    const d = await fetchJdDetail({ source: 'germantechjobs', sourceId: 'x', url: 'https://germantechjobs.de/jobs/Gone-Job' }, f)
+    expect(d).toEqual({ text: null, reposted: false, offline: true })
+  })
+  it('does not flag a live job page', async () => {
+    const { f } = fakeFetch(() => new Response(fx('germantechjobs-job.html')))
+    const d = await fetchJdDetail({ source: 'germantechjobs', sourceId: 'x', url: 'https://germantechjobs.de/jobs/Femna' }, f)
+    expect(d.offline).toBe(false)
+    expect(d.text).toContain('Wir sind FEMNA')
+  })
+})

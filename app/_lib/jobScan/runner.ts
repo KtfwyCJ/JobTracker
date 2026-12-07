@@ -5,7 +5,7 @@ import { pLimit } from './limit'
 import { formatLocations, loggedKeys, readLog, upsertRows, writeLog, type LogRow } from './log'
 import { gmailSend, buildEmail, type SendMail } from './mail'
 import { dedupeKey, isGermanTitle, matchesDirection, mergeDuplicates } from './normalize'
-import { rankJob, repostRank, sortRanked } from './rank'
+import { offlineRank, rankJob, repostRank, sortRanked } from './rank'
 import { SOURCES, type Fetch, type SourceResult } from './sources'
 import { errMessage } from './sources/shared'
 import { EMPTY_STATE, readState, writeState } from './state'
@@ -299,6 +299,7 @@ export function startRank(keys: string[] | 'all', deps: Partial<RunnerDeps> = {}
             try {
               const jd = await fetchJdDetail(job, d.fetch)
               if (jd.reposted) update(key, { rank: repostRank() })
+              else if (jd.offline) update(key, { rank: offlineRank() })
               else if (jd.text === null) update(key, { rankError: 'JD 获取失败' })
               else update(key, { rank: await rankJob(job, jd.text, profile, d.call, d.now()) })
             } catch (e) {
@@ -330,8 +331,8 @@ export function startRank(keys: string[] | 'all', deps: Partial<RunnerDeps> = {}
             url: existing?.url ?? j.url,
             source: existing?.source ?? j.source,
             fit: existing?.fit ?? j.fit,
-            score: j.rank!.reposted ? null : j.rank!.total,
-            grade: j.rank!.reposted ? 'Reposted' : j.rank!.grade,
+            score: j.rank!.reposted || j.rank!.offline ? null : j.rank!.total,
+            grade: j.rank!.reposted ? 'Reposted' : j.rank!.offline ? 'Offline' : j.rank!.grade,
             pushedAt: existing?.pushedAt ?? null,
           }
         })

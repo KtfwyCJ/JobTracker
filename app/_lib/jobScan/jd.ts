@@ -108,18 +108,23 @@ export function germanTechJobsDetail(html: string): string | null {
   }
 }
 
-async function germanTechJobsJd(url: string, f: Fetch): Promise<string | null> {
-  if (!url) return null
+/** A taken-down GTJ job redirects to a category listing, whose __detailedJob is a string placeholder. */
+const GTJ_PLACEHOLDER = /window\.__detailedJob\s*=\s*"/
+
+async function germanTechJobsJd(url: string, f: Fetch): Promise<JdDetail> {
+  const none: JdDetail = { text: null, reposted: false, offline: false }
+  if (!url) return none
   try {
     const res = await get(f, url)
-    if (!res.ok) return null
+    if (!res.ok) return none
     const html = await res.text()
+    if (GTJ_PLACEHOLDER.test(html)) return { ...none, offline: true }
     const embedded = germanTechJobsDetail(html)
-    if (embedded !== null) return embedded
+    if (embedded !== null) return { ...none, text: embedded }
     const text = jsonLdDescription(html) ?? htmlToText(html)
-    return text.length >= MIN_JD_CHARS ? text : null
+    return { ...none, text: text.length >= MIN_JD_CHARS ? text : null }
   } catch {
-    return null
+    return none
   }
 }
 
@@ -142,6 +147,8 @@ export interface JdDetail {
   text: string | null
   /** LinkedIn only: the posting is marked "Reposted". */
   reposted: boolean
+  /** GermanTechJobs only: the job page now redirects to a listing (taken down). */
+  offline?: boolean
 }
 
 export async function fetchJdDetail(
@@ -153,7 +160,7 @@ export async function fetchJdDetail(
   if (job.source === 'arbeitsagentur') {
     return plain((await arbeitsagenturJd(job.sourceId, f)) ?? (await genericJd(job.url, f)))
   }
-  if (job.source === 'germantechjobs') return plain(await germanTechJobsJd(job.url, f))
+  if (job.source === 'germantechjobs') return germanTechJobsJd(job.url, f)
   if (job.description) {
     if (job.source === 'freehire') return plain(job.description)
     const text = htmlToText(job.description)

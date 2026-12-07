@@ -110,9 +110,10 @@ function parseDate(v: unknown): Date | null {
 }
 
 export const REPOST_REASON = 'LinkedIn 重新发布（Reposted）'
+export const OFFLINE_REASON = '岗位已下线'
 
-/** Exclusion result for a reposted LinkedIn job: no model call, no scores. */
-export function repostRank(): RankResult {
+/** Exclusion result decided without a model call (no scores). */
+function skippedRank(reason: string, flag: { reposted?: true; offline?: true }): RankResult {
   return {
     eligibility: { verdict: 'UNVERIFIED', quote: '' },
     language: { verdict: 'PASS', quote: '' },
@@ -126,11 +127,21 @@ export function repostRank(): RankResult {
     total: 0,
     grade: 'Poor Fit',
     excluded: true,
-    excludedReason: REPOST_REASON,
+    excludedReason: reason,
     flagged: false,
     urgent: false,
-    reposted: true,
+    ...flag,
   }
+}
+
+/** Exclusion result for a reposted LinkedIn job. */
+export function repostRank(): RankResult {
+  return skippedRank(REPOST_REASON, { reposted: true })
+}
+
+/** Exclusion result for a job whose page has been taken down. */
+export function offlineRank(): RankResult {
+  return skippedRank(OFFLINE_REASON, { offline: true })
 }
 
 export function finalizeRank(raw: unknown, now: Date = new Date()): RankResult {
