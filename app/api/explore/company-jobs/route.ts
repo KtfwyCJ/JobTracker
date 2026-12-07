@@ -17,6 +17,7 @@ import {
   directoryCity,
 } from '../../../_lib/companyDirectory'
 import { locationMatchesCountry, locationMatchesCity } from '../../../_lib/location'
+import { passesPublishedAfter } from '../../../_lib/postedFilter'
 
 interface CompanyJob extends JobPosting {
   myPriority: string
@@ -124,10 +125,7 @@ export async function POST(request: Request) {
       const fromAts = atsJobSet.has(job)
       if (!fromAts && !matchJobToCompany(job, entry)) continue
       if (!titleMatches(job, keywordPatterns)) continue
-      if (minDateMs !== null) {
-        if (!job.postedAt) continue
-        if (Date.parse(job.postedAt) < minDateMs) continue
-      }
+      if (!passesPublishedAfter(job.postedAt, minDateMs, fromAts)) continue
       if (!locationMatchesCountry(job.location, country, job.country)) continue
       if (!locationMatchesCity(job.location, city)) continue
 

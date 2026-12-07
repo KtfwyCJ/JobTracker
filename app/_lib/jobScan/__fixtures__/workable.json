@@ -1,0 +1,76 @@
+{
+ "title": "Workable",
+ "totalSize": 65,
+ "nextPageToken": "eyJzZWFyY2hBdCI6IjIwMjYtMTItMDdUMTA6NTk6NTkuOTk5WiIsIm9mZnNldCI6WzE5LjE1NDkzNiwwLDE3OTA5NDcxNzc0MzgsImFlMTJjMzMxLWQ1OTgtNGQxOC05OTYzLTU5YTRjYjczODc5YyJdfQ==",
+ "jobs": [
+  {
+   "id": "157f0b82-e2b6-442e-9fe4-77bd8980805d",
+   "title": "Software Engineer (Node.js/TypeScript)",
+   "description": "<p>Usercentrics is a global leader in data privacy and privacy-led marketing solutions. We believe there is no need for a trade-off between growth and privacy compliance. Our vision is to unlock the potential of data privacy to empower a thriving digital ecosystem. We work with companies to create a healthy balance between data-driven business and privacy-led marketing for every size of enterprise",
+   "requirementsSection": "<h2>What we’re looking for</h2><ul><li>5+ years of professional experience shipping production software.</li><li>A track record of owning a system or domain end to end.</li><li>Evidence that you’ve raised a team’s engineering standards through mentoring and technical influence.</li><li>Strong profic",
+   "url": "https://jobs.workable.com/view/3DXzeZPkuj967DYpM4EV52/hybrid-software-engineer-(node.js%2Ftypescript)-in-munich-at-usercentrics",
+   "location": {
+    "city": "Munich",
+    "subregion": "Bavaria",
+    "countryName": "Germany"
+   },
+   "locations": [
+    "Munich, Bavaria, Germany"
+   ],
+   "created": "2026-12-07T09:57:24.987Z",
+   "company": {
+    "id": "25a92913-3935-4e4e-9f88-f347f2b4240c",
+    "title": "Usercentrics",
+    "website": "https://usercentrics.com/"
+   },
+   "employmentType": "Full-time",
+   "workplace": "hybrid"
+  },
+  {
+   "id": "84471935-a709-4b01-ad3f-f09fb1b1cbcc",
+   "title": "Software Engineer",
+   "description": "<p><strong>Founding AI Software Engineer</strong></p><br /><p><strong>Munich</strong></p><br /><p>A fast-growing Munich tech start-up is hiring an early-stage Software Engineer to help build and ship AI-powered products at pace.</p><br /><p>You’ll work closely with the founders, take real ownership from day one, and have a major say in the product, architecture, and engineering culture. This is a ",
+   "requirementsSection": "",
+   "url": "https://jobs.workable.com/view/hkoiUN9u17sqZucLGw2U5d/software-engineer-in-munich-at-station",
+   "location": {
+    "city": "Munich",
+    "subregion": "Bavaria",
+    "countryName": "Germany"
+   },
+   "locations": [
+    "Munich, Bavaria, Germany"
+   ],
+   "created": "2026-11-20T09:18:47.235Z",
+   "company": {
+    "id": "67daa1e2b3785a06e9de5d53",
+    "title": "Station",
+    "website": "https://www.linkedin.com/company/station-group-international/about/"
+   },
+   "employmentType": "Full-time",
+   "workplace": "on_site"
+  },
+  {
+   "id": "2dd3f404-9fc2-4e23-b7d9-508e4803e1d5",
+   "title": "Software Engineer, Web Development",
+   "description": "<p>Titanom ist ein KI- und Softwareunternehmen mit Fokus auf digitale Produkte in Bildung, öffentlichem Sektor und angrenzenden Bereichen. Unsere Mission ist es Lösungen zu entwickeln, die nicht nur technisch funktionieren, sondern im Alltag bestehen – langfristig, sicher und nutzerorientiert.</p><h3><strong>Deine Rolle als Software Engineer: Mit Code innovative Lösungen gestalten </strong></h3><p",
+   "requirementsSection": "<p><strong>Wir suchen Entwickler:innen mit Ownership-Mindset &amp; Umsetzungsstärke: </strong></p><ul><li>Abgeschlossenes Studium der (Wirtschafts-) Informatik, Mathematik oder eine vergleichbare Qualifikation</li><li>Praxiserfahrung in der Web- oder Softwareentwicklung mit Interesse an Fullstack-En",
+   "url": "https://jobs.workable.com/view/6EdYAEXwsKf9JGVfmkb69i/software-engineer%2C-web-development-in-germering-at-titanom-solutions-gmbh",
+   "location": {
+    "city": "Germering",
+    "subregion": "Bavaria",
+    "countryName": "Germany"
+   },
+   "locations": [
+    "Germering, Bavaria, Germany"
+   ],
+   "created": "2026-11-19T19:00:19.782Z",
+   "company": {
+    "id": "1548693a-80ea-417d-8226-85451c66071c",
+    "title": "Titanom Solutions GmbH",
+    "website": "https://titanom.com/"
+   },
+   "employmentType": "Full-time",
+   "workplace": "on_site"
+  }
+ ]
+}

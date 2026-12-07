@@ -1,0 +1,32 @@
+{
+ "data": [
+  {
+   "public_slug": "ai-engineer-p95-mgfo2bsk",
+   "url": "",
+   "apply_url": "https://freehire.me/api/v1/go/ai-engineer-p95-mgfo2bsk?src=web",
+   "title": "AI Engineer",
+   "company": "P95",
+   "location": "Remote, Germany",
+   "description": "This is a fully remote job, the offer is available from: European Union\n\n*About AKEURA and who are we?* AKEURA is the new name bringing P95 and Julius Clinical together, combining more than 25 years of experience in clinical development and real-world evidence. With over 500 experts across five continents, we are united by one purpose: giving every promising medicine the study it deserves.\n\nWe focus on neuroscience, infectious diseases and vaccines, and cardiometabolic diseases. Our teams have delivered more than 1,000 studies in over 75 countries, including regions where patients are hardest to reach, giving you the opportunity to work alongside experienced specialists and contribute to meaningful research.\n\nAlthough many of us work remotely, flexibility does not mean disconnection. We collaborate closely, support one another, and value the different perspectives our international teams bring. Wherever you are based, you are part of one AKEURA team, with the opportunity to take ownership, grow your expertise, and make a real impact.\nJoin us and be part of the next chapter of AKEURA. We are united by a commitment to scientific rigor, innovation, and meaningful impact, and we are excited to welcome new colleagues who share our ambition to improve global health.\n\nAKEURA is part of the Ampersand Capital Partners portfolio, a healthcare‑focused private equity firm.\n*Job Purpose* As AI Engineer, you build and connect AI solutions for our support functions: Finance, HR, Quality, IT",
+   "countries": [
+    "DE"
+   ],
+   "remote": true,
+   "posted_at": "2026-12-06T21:31:19Z"
+  },
+  {
+   "public_slug": "ai-engineer-ivy-partners-xja7iodz",
+   "url": "",
+   "apply_url": "https://freehire.me/api/v1/go/ai-engineer-ivy-partners-xja7iodz?src=web",
+   "title": "AI Engineer",
+   "company": "Ivy Partners",
+   "location": "Berne, Lower Saxony, Germany",
+   "description": "*Our mission\n\n* Ivy Partners is a Swiss consulting firm that supports companies in addressing their strategic, technological and organizational challenges.\n\nWe are committed to offering our employees a career that fosters personal and professional growth. We support them in developing their skills and provide genuine opportunities for advancement.\n\n*As an AI Engineer at Ivy Partners, you will:\n\n*\n\n* Assess the technical feasibility of selected customer use cases and estimate the effort required to deliver production-near solutions.\n* Compare delivery approaches, from personal assistance to full automation, and define where automation should be limited.\n* Design how AI agents, tools and people work together, including tool calls, permissions, logging, human oversight and override mechanisms.\n* Build an end-to-end, production-near prototype for approved use cases alongside architecture and integration colleagues.\n* Contribute to technical testing and evaluation, ensuring AI behavior is traceable and controlled.\n* Define controls and approval processes for changes to models, prompts and knowledge bases. Ensure client data is never used for training and AI changes receive written approval.\n\n*About You\n\n*\n\n* You have 5 to 8 years of experience in software or machine learning engineering, including at least one production-near agentic or large language model solution.\n* You have hands-on experience with large language model frameworks, tool calling, retrieval and evaluation methods",
+   "countries": [
+    "de"
+   ],
+   "remote": null,
+   "posted_at": "2026-12-03T05:39:24Z"
+  }
+ ]
+}

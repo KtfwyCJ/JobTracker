@@ -1,33 +1,30 @@
 import type { JobPosting } from '../jobSearch'
 import type { Provider } from './types'
+import { assertOk } from './shared'
 
 async function fetchJobs(subdomain: string, companyName: string): Promise<JobPosting[]> {
-  try {
-    const res = await fetch(`https://${subdomain}.pinpointhq.com/postings.json`, {
-      signal: AbortSignal.timeout(8000),
-    })
-    if (!res.ok) return []
-    const json = await res.json()
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return (Array.isArray(json.data) ? json.data : []).map((j: any): JobPosting => {
-      const location = j.location?.name ?? j.location?.city ?? ''
-      return {
-        id: `pp-${j.id}`,
-        title: j.title ?? '',
-        company: companyName,
-        location,
-        remote: j.workplace_type === 'remote' || /remote/i.test(location),
-        jobTypes: j.employment_type_text ? [j.employment_type_text] : [],
-        tags: [],
-        // The public feed carries no posting date.
-        postedAt: new Date().toISOString(),
-        url: j.url ?? '',
-        source: 'pinpoint',
-      }
-    })
-  } catch {
-    return []
-  }
+  const res = await fetch(`https://${subdomain}.pinpointhq.com/postings.json`, {
+    signal: AbortSignal.timeout(8000),
+  })
+  assertOk(res)
+  const json = await res.json()
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (Array.isArray(json.data) ? json.data : []).map((j: any): JobPosting => {
+    const location = j.location?.name ?? j.location?.city ?? ''
+    return {
+      id: `pp-${j.id}`,
+      title: j.title ?? '',
+      company: companyName,
+      location,
+      remote: j.workplace_type === 'remote' || /remote/i.test(location),
+      jobTypes: j.employment_type_text ? [j.employment_type_text] : [],
+      tags: [],
+      // The public feed carries no posting date; '' keeps it undated (never fabricate "now").
+      postedAt: '',
+      url: j.url ?? '',
+      source: 'pinpoint',
+    }
+  })
 }
 
 const pinpointProvider: Provider = {

@@ -1,0 +1,50 @@
+[
+ {
+  "_id": "6b131d8b96d7ff2cb362c175",
+  "jobUrl": "GZF-Gesundheitszentrum-Fricktal-Mitarbeiterin-IT-Support-mwd",
+  "isPaused": false,
+  "cityCategory": "Konstanz",
+  "actualCity": "Rheinfelden",
+  "postalCode": "79618",
+  "activeFrom": "2026-12-04T00:00:00.000+01:00",
+  "company": "GZF Gesundheitszentrum Fricktal",
+  "name": "Mitarbeiter:in IT Support (m/w/d)",
+  "workplace": "hybrid",
+  "language": "German",
+  "latitude": 47.5562118,
+  "longitude": 7.8068255,
+  "techCategory": "Support"
+ },
+ {
+  "_id": "6985fb70251bf3c9b8e99a87",
+  "jobUrl": "Vereinigte-Hagelversicherung-VVaG-Senior--Data-Architekt-mwd",
+  "isPaused": false,
+  "cityCategory": "Frankfurt",
+  "actualCity": "Gießen",
+  "postalCode": "35392",
+  "activeFrom": "2026-12-03T00:00:00.000+01:00",
+  "company": "Vereinigte Hagelversicherung VVaG",
+  "name": "(Senior-) Data Architekt (m/w/d)",
+  "workplace": "hybrid",
+  "language": "German",
+  "latitude": 50.57787425,
+  "longitude": 8.67050166,
+  "techCategory": "Architect"
+ },
+ {
+  "_id": "6a96c68079889df609ba1300",
+  "jobUrl": "OnlineDoctor-AG-AI-Enablement--Automation-Engineer-80-100-fmd",
+  "isPaused": false,
+  "cityCategory": "Munich",
+  "actualCity": "St. Gallen",
+  "postalCode": "9000",
+  "activeFrom": "2026-12-03T10:10:08.410+01:00",
+  "company": "OnlineDoctor AG",
+  "name": "AI Enablement & Automation Engineer (80-100%, f::m::d)",
+  "workplace": "remote",
+  "language": "English",
+  "latitude": 47.4252606,
+  "longitude": 9.3726987,
+  "techCategory": "Machine-Learning"
+ }
+]

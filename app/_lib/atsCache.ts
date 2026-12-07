@@ -2,16 +2,18 @@ import { readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { detectAts, type AtsMapping } from './providers'
 
-const CACHE_PATH = join(process.cwd(), 'company-ats-cache.json')
-const OVERRIDES_PATH = join(process.cwd(), 'company-providers.json')
+const CACHE_FILE = 'company-ats-cache.json'
+const OVERRIDES_FILE = 'company-providers.json'
+const CACHE_PATH = join(process.cwd(), CACHE_FILE)
+const OVERRIDES_PATH = join(process.cwd(), OVERRIDES_FILE)
 
 // `null` = resolved, no ATS detected. Absent key = not yet resolved.
 type AtsCache = Record<string, AtsMapping | null>
 type AtsOverrides = Record<string, AtsMapping>
 
-function loadCache(): AtsCache {
+function loadCache(path = CACHE_PATH): AtsCache {
   try {
-    return JSON.parse(readFileSync(CACHE_PATH, 'utf-8'))
+    return JSON.parse(readFileSync(path, 'utf-8'))
   } catch {
     return {}
   }
@@ -31,9 +33,9 @@ function saveCache(cache: AtsCache): void {
  * (invisible to the plain HTML fetch `detectAts` does) but was confirmed some
  * other way — e.g. inspecting real network requests in a browser.
  */
-function loadOverrides(): AtsOverrides {
+function loadOverrides(path = OVERRIDES_PATH): AtsOverrides {
   try {
-    return JSON.parse(readFileSync(OVERRIDES_PATH, 'utf-8'))
+    return JSON.parse(readFileSync(path, 'utf-8'))
   } catch {
     return {}
   }
@@ -87,4 +89,13 @@ export async function resolveCompanyAts(
   return new Map(
     companies.map((c) => [c.name, overrides[c.name] ?? cache[c.name] ?? null])
   )
+}
+
+/**
+ * Synchronous, cache-only lookup: reads company-providers.json (wins) and
+ * company-ats-cache.json. Never triggers detection or any network call.
+ * `root` is the directory holding both files (defaults to the app's cwd).
+ */
+export function cachedCompanyAts(companyName: string, root = process.cwd()): AtsMapping | null {
+  return loadOverrides(join(root, OVERRIDES_FILE))[companyName] ?? loadCache(join(root, CACHE_FILE))[companyName] ?? null
 }
