@@ -21,7 +21,7 @@ export async function GET() {
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e)
     return Response.json(
-      { ...EMPTY_STATE, pushableCount: 0, error: `状态文件损坏: ${message}`, ...extras() },
+      { ...EMPTY_STATE, pushableCount: 0, error: `State file is corrupt: ${message}`, ...extras() },
       { headers: NO_STORE },
     )
   }

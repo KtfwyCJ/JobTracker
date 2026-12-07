@@ -109,8 +109,8 @@ function parseDate(v: unknown): Date | null {
   return date
 }
 
-export const REPOST_REASON = 'LinkedIn 重新发布（Reposted）'
-export const OFFLINE_REASON = '岗位已下线'
+export const REPOST_REASON = 'Reposted on LinkedIn'
+export const OFFLINE_REASON = 'Job is no longer online'
 
 /** Exclusion result decided without a model call (no scores). */
 function skippedRank(reason: string, flag: { reposted?: true; offline?: true }): RankResult {
@@ -168,9 +168,9 @@ export function finalizeRank(raw: unknown, now: Date = new Date()): RankResult {
   }
 
   const reasons: string[] = []
-  if (eligibility.verdict === 'FAIL') reasons.push(`身份 FAIL: ${eligibility.quote}`)
-  if (language.verdict === 'FAIL') reasons.push(`语言 FAIL: ${language.quote}`)
-  if (location.verdict === 'FAIL') reasons.push(`地点 FAIL: ${location.note}`)
+  if (eligibility.verdict === 'FAIL') reasons.push(`Eligibility FAIL: ${eligibility.quote}`)
+  if (language.verdict === 'FAIL') reasons.push(`Language FAIL: ${language.quote}`)
+  if (location.verdict === 'FAIL') reasons.push(`Location FAIL: ${location.note}`)
 
   const total = weightedTotal({ technical, experience, career })
   return {
@@ -186,7 +186,7 @@ export function finalizeRank(raw: unknown, now: Date = new Date()): RankResult {
     total,
     grade: gradeFor(total),
     excluded: reasons.length > 0,
-    excludedReason: reasons.length > 0 ? reasons.join('；') : null,
+    excludedReason: reasons.length > 0 ? reasons.join('; ') : null,
     flagged: language.verdict === 'FLAG' || location.verdict === 'FLAG',
     urgent,
   }

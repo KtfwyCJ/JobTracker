@@ -58,7 +58,7 @@ describe('searchLinkedIn', () => {
     const { f } = fakeFetch(() => (n++ === 0 ? text(fx('linkedin-search.html')) : text('', 429)))
     const r = await searchLinkedIn(cfg, f)
     expect(r.jobs).toHaveLength(2)
-    expect(r.status).toEqual({ source: 'linkedin', status: 'blocked', count: 2, error: '部分请求被限流' })
+    expect(r.status).toEqual({ source: 'linkedin', status: 'blocked', count: 2, error: 'Some requests were rate-limited' })
   })
 
   it('reports error when requests fail without 429', async () => {
@@ -180,6 +180,15 @@ describe('searchArbeitnow', () => {
 
 describe('scan window (cfg.days)', () => {
   const day1 = { ...cfg, days: 1 }
+
+  it('a since time becomes a seconds-precise LinkedIn f_TPR', async () => {
+    const since = new Date(Date.now() - 5 * 3600 * 1000).toISOString()
+    const li = fakeFetch(() => text(fx('linkedin-search.html')))
+    await searchLinkedIn({ ...cfg, days: 1, since }, li.f)
+    const secs = Number(new URL(li.calls[0]).searchParams.get('f_TPR')!.slice(1))
+    expect(secs).toBeGreaterThanOrEqual(17990)
+    expect(secs).toBeLessThanOrEqual(18010)
+  })
 
   it('days=1 flows into the LinkedIn, freehire and BA URLs', async () => {
     const li = fakeFetch(() => text(fx('linkedin-search.html')))

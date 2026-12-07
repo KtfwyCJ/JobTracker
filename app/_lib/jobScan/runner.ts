@@ -24,7 +24,7 @@ export interface RunnerDeps {
 
 export class BusyError extends Error {
   constructor() {
-    super('已有任务在运行')
+    super('Another task is already running')
     this.name = 'BusyError'
   }
 }
@@ -44,7 +44,7 @@ const SOURCE_LABELS: Record<ScanSource, string> = {
   freehire: 'Freehire',
   arbeitsagentur: 'Arbeitsagentur',
   arbeitnow: 'Arbeitnow',
-  directory: '公司官网',
+  directory: 'Company sites',
   workable: 'Workable',
   germantechjobs: 'GermanTechJobs',
 }
@@ -95,7 +95,7 @@ export function currentState(deps: Partial<RunnerDeps> = {}): ScanState {
   return s
 }
 
-export function startScan(opts: { days?: number } = {}, deps: Partial<RunnerDeps> = {}): Promise<void> {
+export function startScan(opts: { days?: number; since?: string } = {}, deps: Partial<RunnerDeps> = {}): Promise<void> {
   const d = resolveDeps(deps)
   claim()
   let cfg: ScanConfig
@@ -105,7 +105,7 @@ export function startScan(opts: { days?: number } = {}, deps: Partial<RunnerDeps
   try {
     prior = readState(d.root)
     const base = loadScanConfig(d.root)
-    cfg = { ...base, days: opts.days ?? base.days }
+    cfg = { ...base, days: opts.days ?? base.days, ...(opts.since ? { since: opts.since } : {}) }
     // Drop the old batch from disk while scanning: if this run dies, nothing from the
     // previous batch (possibly already pushed) can be ranked or pushed again.
     state = {
@@ -116,7 +116,8 @@ export function startScan(opts: { days?: number } = {}, deps: Partial<RunnerDeps
       phase: 'scanning',
       error: null,
       scanDays: cfg.days,
-      progress: { done: 0, total: entries.length, label: '抓取中…' },
+      scanSince: opts.since ?? null,
+      progress: { done: 0, total: entries.length, label: 'Fetching…' },
     }
     writeState(state, d.root)
   } catch (e) {
@@ -139,7 +140,7 @@ export function startScan(opts: { days?: number } = {}, deps: Partial<RunnerDeps
             res = { jobs: [], status: { source, status: 'error', count: 0, error: errMessage(e) } }
           }
           done++
-          state.progress = { done, total: entries.length, label: `抓取 ${SOURCE_LABELS[source]}…` }
+          state.progress = { done, total: entries.length, label: `Fetching ${SOURCE_LABELS[source]}…` }
           save()
           return res
         }),
@@ -148,12 +149,13 @@ export function startScan(opts: { days?: number } = {}, deps: Partial<RunnerDeps
       const raw = results
         .flatMap((r) => r.jobs)
         .filter((j) => isTargetLocation(j.location))
+        .filter((j) => postedOnOrAfter(j.postedAt, cfg.since))
         .filter((j) => matchesDirection(j.title, cfg.directionWords) && !isGermanTitle(j.title))
       const log = readLog(d.root)
       const seen = loggedKeys(log)
       const fresh = mergeDuplicates(raw).filter((j) => !seen.has(j.key))
 
-      const triageLabel = '初筛 title…'
+      const triageLabel = 'Triaging titles…'
       state.progress = { done: 0, total: Math.ceil(fresh.length / TRIAGE_BATCH_SIZE), label: triageLabel }
       save()
       const fits = await triageTitles(
@@ -198,6 +200,7 @@ export function startScan(opts: { days?: number } = {}, deps: Partial<RunnerDeps
         pushedAt: null,
         error: null,
         scanDays: cfg.days,
+        scanSince: opts.since ?? null,
       }
       save()
     } catch (e) {
@@ -206,6 +209,13 @@ export function startScan(opts: { days?: number } = {}, deps: Partial<RunnerDeps
       g.__jobScanRunning = false
     }
   })()
+}
+
+/** Keep undated jobs; with no cutoff keep everything. */
+function postedOnOrAfter(postedAt: string, since: string | undefined): boolean {
+  if (!since || !postedAt) return true
+  const t = Date.parse(postedAt)
+  return Number.isNaN(t) || t >= Date.parse(since)
 }
 
 /** Best-effort state write used on error paths; never throws. */
@@ -226,10 +236,10 @@ export function canRankPhase(phase: Phase): boolean {
 
 /** Why rank must not start from this on-disk phase (null = may start). */
 export function rankRefusal(phase: Phase): string | null {
-  if (phase === 'scanning') return '上次扫描被中断，请重新扫描'
-  if (phase === 'pushing') return '上次推送结果未知，请检查邮箱'
+  if (phase === 'scanning') return 'The last scan was interrupted. Please scan again.'
+  if (phase === 'pushing') return 'The last push may or may not have gone out. Check your inbox.'
   if (phase === 'ranking') return null
-  return RANKABLE.includes(phase) ? null : `当前阶段无法排序: ${phase}`
+  return RANKABLE.includes(phase) ? null : `Cannot rank in phase: ${phase}`
 }
 
 export function startRank(keys: string[] | 'all', deps: Partial<RunnerDeps> = {}): Promise<void> {
@@ -253,7 +263,7 @@ export function startRank(keys: string[] | 'all', deps: Partial<RunnerDeps> = {}
       state.jobs = state.jobs.map((j) => ({ ...j, selected: wanted.has(j.key) }))
     }
     targets = state.jobs.filter((j) => (keys === 'all' || j.selected) && !j.rank).map((j) => j.key)
-    state = { ...state, phase: 'ranking', error: null, progress: { done: 0, total: targets.length, label: '排序中…' } }
+    state = { ...state, phase: 'ranking', error: null, progress: { done: 0, total: targets.length, label: 'Ranking…' } }
     writeState(state, d.root)
   } catch (e) {
     g.__jobScanRunning = false
@@ -300,13 +310,13 @@ export function startRank(keys: string[] | 'all', deps: Partial<RunnerDeps> = {}
               const jd = await fetchJdDetail(job, d.fetch)
               if (jd.reposted) update(key, { rank: repostRank() })
               else if (jd.offline) update(key, { rank: offlineRank() })
-              else if (jd.text === null) update(key, { rankError: 'JD 获取失败' })
+              else if (jd.text === null) update(key, { rankError: 'Could not fetch the JD' })
               else update(key, { rank: await rankJob(job, jd.text, profile, d.call, d.now()) })
             } catch (e) {
               update(key, { rankError: errMessage(e) })
             }
             done++
-            state.progress = { done, total: targets.length, label: `排序 ${job.title}` }
+            state.progress = { done, total: targets.length, label: `Ranking ${job.title}` }
             save()
           }),
         ),
@@ -400,11 +410,11 @@ export function push(deps: Partial<RunnerDeps> = {}): Promise<PushResult> {
   let listed: ScanJob[]
   try {
     state = readState(d.root)
-    if (state.phase !== 'ranked') throw new RefusedError('没有可推送的排序结果')
+    if (state.phase !== 'ranked') throw new RefusedError('No ranked results to push')
     pushed = pushableJobs(state.jobs, readLog(d.root))
-    if (pushed.length === 0) throw new RefusedError('没有可推送的岗位')
+    if (pushed.length === 0) throw new RefusedError('Nothing new to push')
     listed = newlyExcluded(state)
-    state = { ...state, phase: 'pushing', error: null, progress: { done: 0, total: 1, label: '发送邮件…' } }
+    state = { ...state, phase: 'pushing', error: null, progress: { done: 0, total: 1, label: 'Sending email…' } }
     writeState(state, d.root)
   } catch (e) {
     g.__jobScanRunning = false
@@ -427,7 +437,7 @@ export function push(deps: Partial<RunnerDeps> = {}): Promise<PushResult> {
       try {
         recordPushed(state, pushed, listed, now, d.root)
       } catch (e) {
-        return { sent: pushed.length, warning: `邮件已发送，但记录失败: ${errMessage(e)}` }
+        return { sent: pushed.length, warning: `Email sent, but recording it failed: ${errMessage(e)}` }
       }
       return { sent: pushed.length }
     } finally {
@@ -445,9 +455,9 @@ export function markPushed(deps: Partial<RunnerDeps> = {}): { marked: number } {
   claim()
   try {
     const state = readState(d.root)
-    if (state.phase !== 'pushing') throw new RefusedError('没有待确认的推送')
+    if (state.phase !== 'pushing') throw new RefusedError('No push awaiting confirmation')
     const pushed = pushableJobs(state.jobs, readLog(d.root))
-    if (pushed.length === 0) throw new RefusedError('没有可推送的岗位')
+    if (pushed.length === 0) throw new RefusedError('Nothing new to push')
     recordPushed(state, pushed, newlyExcluded(state), d.now(), d.root)
     return { marked: pushed.length }
   } finally {

@@ -34,19 +34,19 @@ describe('finalizeRank', () => {
   it('excludes on language FAIL with quote', () => {
     const r = finalizeRank(raw({ language: { verdict: 'FAIL', quote: 'fließend Deutsch' } }), NOW)
     expect(r.excluded).toBe(true)
-    expect(r.excludedReason).toBe('语言 FAIL: fließend Deutsch')
+    expect(r.excludedReason).toBe('Language FAIL: fließend Deutsch')
   })
   it('excludes on eligibility FAIL', () => {
     const r = finalizeRank(raw({ eligibility: { verdict: 'FAIL', quote: 'EU citizens only' } }), NOW)
     expect(r.excluded).toBe(true)
-    expect(r.excludedReason).toContain('身份')
+    expect(r.excludedReason).toContain('Eligibility')
   })
   it('excludes on location FAIL and joins several reasons', () => {
     const r = finalizeRank(
       raw({ location: { verdict: 'FAIL', note: 'on-site Paris' }, language: { verdict: 'FAIL', quote: 'C1' } }),
       NOW,
     )
-    expect(r.excludedReason).toBe('语言 FAIL: C1；地点 FAIL: on-site Paris')
+    expect(r.excludedReason).toBe('Language FAIL: C1; Location FAIL: on-site Paris')
   })
   it('UNVERIFIED eligibility alone is neither excluded nor flagged', () => {
     const r = finalizeRank(raw({ eligibility: { verdict: 'UNVERIFIED', quote: '' } }), NOW)

@@ -7,6 +7,8 @@ export interface ScanConfig {
   preferredLocations: string[]
   directionWords: string[]
   days: number
+  /** Per-run only: exact ISO cutoff ("posted after"); sources still get whole `days`. */
+  since?: string
 }
 
 export const DEFAULT_CONFIG: ScanConfig = {
@@ -37,6 +39,25 @@ export function parseScanDays(body: unknown): number | null {
   const days = (body as { days?: unknown } | null | undefined)?.days
   if (days === undefined) return DEFAULT_SCAN_DAYS
   return (SCAN_DAYS as readonly unknown[]).includes(days) ? (days as number) : null
+}
+
+export const MAX_SINCE_DAYS = 30
+const DAY_MS = 86_400_000
+
+export type ScanWindow = { days: number; since: string | null } | { error: string }
+
+/** Request body → scan window: { days: 1|3|7|14 } (default 14) or { since: ISO time within the last 30 days }. */
+export function parseScanWindow(body: unknown, now: Date): ScanWindow {
+  const b = (body ?? {}) as { days?: unknown; since?: unknown }
+  if (b.since !== undefined) {
+    const t = typeof b.since === 'string' ? Date.parse(b.since) : NaN
+    if (Number.isNaN(t)) return { error: 'since must be a valid date/time' }
+    if (t > now.getTime() + 60_000) return { error: 'since must not be in the future' }
+    if (now.getTime() - t > MAX_SINCE_DAYS * DAY_MS) return { error: `since must be within the last ${MAX_SINCE_DAYS} days` }
+    return { days: Math.max(1, Math.ceil((now.getTime() - t) / DAY_MS)), since: new Date(t).toISOString() }
+  }
+  const days = parseScanDays(body)
+  return days === null ? { error: 'days must be 1, 3, 7 or 14' } : { days, since: null }
 }
 
 const PROFILE_DIR = path.join('evidence', 'job-profile')

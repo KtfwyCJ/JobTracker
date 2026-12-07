@@ -78,6 +78,8 @@ export interface ScanState {
   error: string | null
   /** Scan window (days) of the last scan; the panel's selector starts from it. */
   scanDays: number
+  /** Exact 'posted after' cutoff of the last scan (ISO), or null for a preset window. */
+  scanSince: string | null
   /** Only on currentState()'s copy: the running phase a dead run left on disk. Never persisted. */
   interruptedFrom?: RunningPhase
 }

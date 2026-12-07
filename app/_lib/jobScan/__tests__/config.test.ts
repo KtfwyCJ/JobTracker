@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { DEFAULT_CONFIG, loadScanConfig, loadProfilePrompt, parseScanDays } from '../config'
+import { DEFAULT_CONFIG, loadScanConfig, loadProfilePrompt, parseScanDays, parseScanWindow } from '../config'
 
 let root: string
 let dir: string
@@ -74,5 +74,23 @@ describe('parseScanDays', () => {
     expect(parseScanDays(undefined)).toBe(14)
     expect(parseScanDays(null)).toBe(14)
     for (const bad of [0, 2, 30, '7', 7.5, -1, null]) expect(parseScanDays({ days: bad })).toBeNull()
+  })
+})
+
+describe('parseScanWindow', () => {
+  const NOW = new Date('2026-12-07T15:00:00.000Z')
+  it('takes a preset days value (or the default) with no since', () => {
+    expect(parseScanWindow({ days: 3 }, NOW)).toEqual({ days: 3, since: null })
+    expect(parseScanWindow({}, NOW)).toEqual({ days: 14, since: null })
+  })
+  it('takes a since time and derives whole days for the source APIs', () => {
+    expect(parseScanWindow({ since: '2026-12-07T11:00:00.000Z' }, NOW)).toEqual({ days: 1, since: '2026-12-07T11:00:00.000Z' })
+    expect(parseScanWindow({ since: '2026-12-04T14:00:00.000Z' }, NOW)).toEqual({ days: 4, since: '2026-12-04T14:00:00.000Z' })
+  })
+  it('rejects an invalid, future, or too-old since', () => {
+    for (const bad of ['nope', '2026-12-08T00:00:00.000Z', '2026-11-01T00:00:00.000Z', 42]) {
+      expect(parseScanWindow({ since: bad }, NOW)).toHaveProperty('error')
+    }
+    expect(parseScanWindow({ days: 2 }, NOW)).toHaveProperty('error')
   })
 })

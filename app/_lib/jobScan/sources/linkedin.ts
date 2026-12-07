@@ -27,7 +27,7 @@ export async function searchLinkedIn(cfg: ScanConfig, f: Fetch = fetch): Promise
       const params = new URLSearchParams({
         keywords: r.q,
         location: r.location,
-        f_TPR: `r${Math.round(cfg.days * 86400)}`,
+        f_TPR: `r${cfg.since ? Math.max(60, Math.ceil((Date.now() - Date.parse(cfg.since)) / 1000)) : Math.round(cfg.days * 86400)}`,
         start: String(r.start),
       })
       const res = await f(`${SEARCH_URL}?${params}`, {
@@ -66,7 +66,7 @@ export async function searchLinkedIn(cfg: ScanConfig, f: Fetch = fetch): Promise
   const jobs = [...byId.values()]
   // Rate-limited part-way: keep what we got, but don't let it look like a full result.
   if (blocked && okCount > 0) {
-    return { jobs, status: { source: 'linkedin', status: 'blocked', count: jobs.length, error: '部分请求被限流' } }
+    return { jobs, status: { source: 'linkedin', status: 'blocked', count: jobs.length, error: 'Some requests were rate-limited' } }
   }
   return summarize('linkedin', jobs, okCount, blocked, lastError)
 }

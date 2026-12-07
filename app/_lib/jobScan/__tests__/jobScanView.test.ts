@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   formatScanTime, sourceLabel, groupJobs, pushStatusText, locationText, rankMarkers,
-  formatPosted, filterByAge, sourceBadge, rankAllNeedsConfirm, interruptedNotice, showPushConfirm, SCAN_WINDOWS, tickSummary,
-} from '../../../_components/explore/jobScanView'
+  formatPosted, filterByAge, sourceBadge, rankAllNeedsConfirm, interruptedNotice, showPushConfirm, SCAN_WINDOWS, tickSummary, toLocalInputValue, localInputToIso, displayReason } from '../../../_components/explore/jobScanView'
 import type { ScanJob } from '../types'
 
 const job = (over: Partial<ScanJob>): ScanJob => ({
@@ -47,9 +46,9 @@ describe('jobScanView', () => {
   })
 
   it('push status text', () => {
-    expect(pushStatusText(null)).toBe('未推送')
+    expect(pushStatusText(null)).toBe('Not pushed')
     const d = new Date(2026, 11, 7, 14, 30)
-    expect(pushStatusText(d.toISOString())).toBe('已推送 ✓ 12-07 14:30')
+    expect(pushStatusText(d.toISOString())).toBe('Pushed ✓ 12-07 14:30')
   })
 
   it('📍 marks preferred location only, not a location FLAG', () => {
@@ -59,36 +58,36 @@ describe('jobScanView', () => {
     expect(rankMarkers(job({ rank: r, preferred: false }))).toEqual([])
   })
 
-  it('formatPosted: 今天 / N天前 / MM-DD / 日期未知', () => {
+  it('formatPosted: Today / Nd ago / MM-DD / Date unknown', () => {
     const now = new Date(2026, 11, 7, 9, 0)
-    expect(formatPosted(new Date(2026, 11, 7, 0, 5).toISOString(), now)).toBe('今天')
-    expect(formatPosted(new Date(2026, 11, 7, 23, 0).toISOString(), now)).toBe('今天')
-    expect(formatPosted(new Date(2026, 11, 6, 23, 59).toISOString(), now)).toBe('1天前')
-    expect(formatPosted(new Date(2026, 10, 30, 12, 0).toISOString(), now)).toBe('7天前')
+    expect(formatPosted(new Date(2026, 11, 7, 0, 5).toISOString(), now)).toBe('Today')
+    expect(formatPosted(new Date(2026, 11, 7, 23, 0).toISOString(), now)).toBe('Today')
+    expect(formatPosted(new Date(2026, 11, 6, 23, 59).toISOString(), now)).toBe('1d ago')
+    expect(formatPosted(new Date(2026, 10, 30, 12, 0).toISOString(), now)).toBe('7d ago')
     expect(formatPosted(new Date(2026, 10, 29, 12, 0).toISOString(), now)).toBe('11-29')
     expect(formatPosted(new Date(2025, 0, 3).toISOString(), now)).toBe('01-03')
-    expect(formatPosted('', now)).toBe('日期未知')
-    expect(formatPosted('garbage', now)).toBe('日期未知')
+    expect(formatPosted('', now)).toBe('Date unknown')
+    expect(formatPosted('garbage', now)).toBe('Date unknown')
   })
 
   it('sourceBadge warns on an ok source that returned 0', () => {
     expect(sourceBadge({ source: 'linkedin', status: 'ok', count: 12 })).toEqual({ text: 'LinkedIn 12 ✓', tone: 'ok', title: undefined })
-    expect(sourceBadge({ source: 'freehire', status: 'ok', count: 0 })).toEqual({ text: 'freehire 0 ⚠', tone: 'warn', title: '该来源返回 0 条' })
-    expect(sourceBadge({ source: 'linkedin', status: 'blocked', count: 5, error: '部分请求被限流' })).toEqual({ text: 'LinkedIn 5 blocked', tone: 'warn', title: '部分请求被限流' })
+    expect(sourceBadge({ source: 'freehire', status: 'ok', count: 0 })).toEqual({ text: 'freehire 0 ⚠', tone: 'warn', title: 'This source returned 0 jobs' })
+    expect(sourceBadge({ source: 'linkedin', status: 'blocked', count: 5, error: 'Some requests were rate-limited' })).toEqual({ text: 'LinkedIn 5 blocked', tone: 'warn', title: 'Some requests were rate-limited' })
     expect(sourceBadge({ source: 'arbeitnow', status: 'blocked', count: 0, error: 'HTTP 429' })).toEqual({ text: 'Arbeitnow blocked', tone: 'warn', title: 'HTTP 429' })
     expect(sourceBadge({ source: 'arbeitsagentur', status: 'error', count: 0, error: 'boom' })).toEqual({ text: 'BA error', tone: 'error', title: 'boom' })
   })
 
-  it('Rank 全部 asks for confirmation above 30 calls', () => {
+  it('Rank all asks for confirmation above 30 calls', () => {
     expect(rankAllNeedsConfirm(30)).toBe(false)
     expect(rankAllNeedsConfirm(31)).toBe(true)
   })
 
   it('interruptedNotice depends on which phase died', () => {
-    expect(interruptedNotice('ranking')).toEqual({ message: '上次排序被中断', action: 'resume' })
-    expect(interruptedNotice('scanning')).toEqual({ message: '上次扫描被中断，请重新扫描', action: null })
-    expect(interruptedNotice('pushing')).toEqual({ message: '上次推送结果未知，请检查邮箱', action: 'markPushed' })
-    expect(interruptedNotice(undefined)).toEqual({ message: '上次任务被中断', action: null })
+    expect(interruptedNotice('ranking')).toEqual({ message: 'The last ranking was interrupted', action: 'resume' })
+    expect(interruptedNotice('scanning')).toEqual({ message: 'The last scan was interrupted. Please scan again.', action: null })
+    expect(interruptedNotice('pushing')).toEqual({ message: 'The last push may or may not have gone out. Check your inbox.', action: 'markPushed' })
+    expect(interruptedNotice(undefined)).toEqual({ message: 'The last task was interrupted', action: null })
   })
 
   it('push confirm only when ranked with something to push', () => {
@@ -99,10 +98,10 @@ describe('jobScanView', () => {
 
   it('scan windows', () => {
     expect(SCAN_WINDOWS).toEqual([
-      { days: 1, label: '24小时' },
-      { days: 3, label: '3天' },
-      { days: 7, label: '7天' },
-      { days: 14, label: '14天' },
+      { days: 1, label: '24 hours' },
+      { days: 3, label: '3 days' },
+      { days: 7, label: '7 days' },
+      { days: 14, label: '14 days' },
     ])
   })
   describe('filterByAge', () => {
@@ -146,6 +145,35 @@ describe('tickSummary', () => {
     expect(s.tickedKeys).toEqual(['a', 'c'])
     expect(s.visibleTicked).toBe(1)
     expect(s.hiddenTicked).toBe(1)
-    expect(s.counter).toBe('已选 1 / 2')
+    expect(s.counter).toBe('Selected 1 / 2')
+  })
+})
+
+describe('datetime-local helpers', () => {
+  it('round-trips a local date/time through ISO', () => {
+    const local = '2026-12-07T12:00'
+    const iso = localInputToIso(local)!
+    expect(new Date(iso).getHours()).toBe(12)
+    expect(new Date(iso).getDate()).toBe(7)
+    expect(toLocalInputValue(iso)).toBe(local)
+  })
+  it('rejects empty or invalid input', () => {
+    expect(localInputToIso('')).toBeNull()
+    expect(localInputToIso('not a date')).toBeNull()
+    expect(toLocalInputValue('')).toBe('')
+  })
+})
+
+describe('displayReason', () => {
+  it('translates reasons stored by older (Chinese) versions', () => {
+    expect(displayReason('JD 获取失败')).toBe('Could not fetch the JD')
+    expect(displayReason('岗位已下线')).toBe('Job is no longer online')
+    expect(displayReason('LinkedIn 重新发布（Reposted）')).toBe('Reposted on LinkedIn')
+    expect(displayReason('语言 FAIL: fließend Deutsch；地点 FAIL: Paris')).toBe('Language FAIL: fließend Deutsch; Location FAIL: Paris')
+    expect(displayReason('身份 FAIL: citizens only')).toBe('Eligibility FAIL: citizens only')
+  })
+  it('leaves English text and null alone', () => {
+    expect(displayReason('Language FAIL: C1')).toBe('Language FAIL: C1')
+    expect(displayReason(null)).toBe('')
   })
 })

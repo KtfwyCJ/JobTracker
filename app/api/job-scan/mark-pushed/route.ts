@@ -2,7 +2,7 @@ import { BusyError, RefusedError, isRunning, markPushed } from '../../../_lib/jo
 
 /** Confirm that a push interrupted after sending did arrive: record it without re-sending. */
 export async function POST() {
-  if (isRunning()) return Response.json({ error: '已有任务在运行' }, { status: 409 })
+  if (isRunning()) return Response.json({ error: 'Another task is already running' }, { status: 409 })
   try {
     return Response.json(markPushed())
   } catch (e) {

@@ -12,6 +12,7 @@ export const EMPTY_STATE: ScanState = {
   pushedAt: null,
   error: null,
   scanDays: 14,
+  scanSince: null,
 }
 
 const statePath = (root: string) => path.join(root, 'job-scan', 'state.json')

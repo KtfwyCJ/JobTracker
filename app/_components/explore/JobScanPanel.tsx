@@ -17,6 +17,9 @@ import {
   sourceBadge,
   sourceLabel,
   tickSummary,
+  toLocalInputValue,
+  localInputToIso,
+  displayReason,
 } from './jobScanView'
 
 type PanelState = ScanState & { running: boolean; mailMissing: string[]; careerGoalsMissing: boolean; pushableCount: number }
@@ -24,10 +27,10 @@ type PanelState = ScanState & { running: boolean; mailMissing: string[]; careerG
 const FITS: Fit[] = ['High', 'Medium', 'Low', '?']
 const DEFAULT_FITS: Fit[] = ['High', 'Medium']
 const AGE_CHIPS: { days: number | null; label: string }[] = [
-  { days: null, label: '全部' },
-  { days: 1, label: '24小时' },
-  { days: 3, label: '3天' },
-  { days: 7, label: '7天' },
+  { days: null, label: 'All' },
+  { days: 1, label: '24 hours' },
+  { days: 3, label: '3 days' },
+  { days: 7, label: '7 days' },
 ]
 const FIT_STYLE: Record<Fit, string> = {
   High: 'bg-green-100 text-green-700',
@@ -42,7 +45,7 @@ const GRADE_STYLE: Record<string, string> = {
   'Weak Fit': 'bg-orange-100 text-orange-700',
   'Poor Fit': 'bg-red-100 text-red-700',
 }
-const MARKER_TITLE: Record<string, string> = { '⚠': '有待核实项', '🔥': '临近截止', '📍': '首选地点' }
+const MARKER_TITLE: Record<string, string> = { '⚠': 'Needs checking', '🔥': 'Deadline soon', '📍': 'Preferred location' }
 const BADGE_TONE = {
   ok: 'bg-zinc-100 text-zinc-600',
   warn: 'bg-amber-100 text-amber-700',
@@ -64,6 +67,8 @@ export default function JobScanPanel() {
   const [notice, setNotice] = useState<{ text: string; warn: boolean } | null>(null)
   const [confirmRankAll, setConfirmRankAll] = useState(false)
   const [days, setDays] = useState<number | null>(null)
+  const [custom, setCustom] = useState<boolean | null>(null)
+  const [sinceLocal, setSinceLocal] = useState('')
   const [ageDays, setAgeDays] = useState<number | null>(null)
 
   const batchRef = useRef<string | null | undefined>(undefined)
@@ -82,11 +87,13 @@ export default function JobScanPanel() {
       }
       // The window selector starts from the last scan's window (persisted in state).
       setDays((d) => d ?? next.scanDays ?? 14)
+      setCustom((c) => c ?? Boolean(next.scanSince))
+      setSinceLocal((v) => v || (next.scanSince ? toLocalInputValue(next.scanSince) : ''))
       if (phaseRef.current === 'ranking' && next.phase === 'ranked') setConfirmPush(true)
       phaseRef.current = next.phase
       setState(next)
     } catch (e) {
-      setActionError(`读取状态失败: ${e instanceof Error ? e.message : String(e)}`)
+      setActionError(`Could not load state: ${e instanceof Error ? e.message : String(e)}`)
     }
   }, [])
 
@@ -114,7 +121,7 @@ export default function JobScanPanel() {
       })
       const json = (await res.json().catch(() => ({}))) as Record<string, unknown>
       if (!res.ok) {
-        setActionError(typeof json.error === 'string' ? json.error : `请求失败 (${res.status})`)
+        setActionError(typeof json.error === 'string' ? json.error : `Request failed (${res.status})`)
         return null
       }
       return json
@@ -141,7 +148,7 @@ export default function JobScanPanel() {
   const disabled = busy || running
   const mailMissing = state?.mailMissing ?? []
   const pushable = state?.pushableCount ?? 0
-  const pushNoun = state?.pushedAt ? '条新结果' : '条'
+  const pushNoun = state?.pushedAt ? 'new results' : 'results'
   const canRank = phase === 'scanned' || phase === 'ranked' || phase === 'pushed'
   const unrankedCount = jobs.filter((j) => !j.rank).length
   const interrupted = interruptedNotice(state?.interruptedFrom)
@@ -150,7 +157,16 @@ export default function JobScanPanel() {
     setConfirmScan(false)
     setConfirmPush(false)
     setConfirmRankAll(false)
-    void post('/api/job-scan/scan', { days: days ?? 14 })
+    if (custom) {
+      const since = localInputToIso(sinceLocal)
+      if (!since) {
+        setActionError('Pick a date and time to scan from')
+        return
+      }
+      void post('/api/job-scan/scan', { since })
+    } else {
+      void post('/api/job-scan/scan', { days: days ?? 14 })
+    }
   }
   function onRankAllClick() {
     if (rankAllNeedsConfirm(unrankedCount)) setConfirmRankAll(true)
@@ -212,11 +228,11 @@ export default function JobScanPanel() {
     if (!json) return
     // A warning = the mail went out but recording it failed: still a send, never a failure.
     if (typeof json.warning === 'string') setNotice({ text: json.warning, warn: true })
-    else setNotice({ text: `已发送 ${String(json.sent ?? '')} 条`, warn: false })
+    else setNotice({ text: `Sent ${String(json.sent ?? '')} results`, warn: false })
   }
   async function markPushed() {
     const json = await post('/api/job-scan/mark-pushed')
-    if (json) setNotice({ text: `已标记 ${String(json.marked ?? '')} 条为已推送`, warn: false })
+    if (json) setNotice({ text: `Marked ${String(json.marked ?? '')} results as pushed`, warn: false })
   }
 
   const errorText = actionError ?? state?.error ?? null
@@ -225,25 +241,46 @@ export default function JobScanPanel() {
     <div className="flex min-h-0 flex-1 flex-col bg-white">
       <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-zinc-200 px-4 py-3">
         <button onClick={onScanClick} disabled={disabled} className={BTN_PRIMARY}>
-          扫描岗位
+          Scan jobs
         </button>
         <select
-          value={days ?? 14}
-          onChange={(e) => setDays(Number(e.target.value))}
+          value={custom ? 'since' : String(days ?? 14)}
+          onChange={(e) => {
+            if (e.target.value === 'since') {
+              setCustom(true)
+              setSinceLocal((v) => v || toLocalInputValue(new Date(Date.now() - 86_400_000).toISOString()))
+            } else {
+              setCustom(false)
+              setDays(Number(e.target.value))
+            }
+          }}
           disabled={disabled}
-          aria-label="扫描时间范围"
+          aria-label="Scan window"
           className="rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-sm text-zinc-700 disabled:opacity-40"
         >
           {SCAN_WINDOWS.map((w) => (
             <option key={w.days} value={w.days}>{w.label}</option>
           ))}
+          <option value="since">Since…</option>
         </select>
+        {custom && (
+          <input
+            type="datetime-local"
+            value={sinceLocal}
+            onChange={(e) => setSinceLocal(e.target.value)}
+            min={toLocalInputValue(new Date(Date.now() - 30 * 86_400_000).toISOString())}
+            max={toLocalInputValue(new Date().toISOString())}
+            disabled={disabled}
+            aria-label="Posted since"
+            className="rounded-lg border border-zinc-200 bg-white px-2 py-1 text-sm text-zinc-700 disabled:opacity-40"
+          />
+        )}
         <span className="text-sm text-zinc-600">
           {state === null
-            ? '加载中…'
+            ? 'Loading…'
             : state.scannedAt
-              ? `上次扫描 ${formatScanTime(state.scannedAt)} · 新岗位 ${jobs.length}`
-              : '尚未扫描'}
+              ? `Last scan ${formatScanTime(state.scannedAt)} · ${jobs.length} new jobs`
+              : 'Not scanned yet'}
         </span>
         <span className={`text-sm ${state?.pushedAt ? 'text-green-700' : 'text-zinc-400'}`}>
           {pushStatusText(state?.pushedAt ?? null)}
@@ -270,15 +307,15 @@ export default function JobScanPanel() {
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
           {state?.careerGoalsMissing && (
             <div className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-700">
-              未找到 career goals 配置，排序将缺少职业目标上下文
+              No career goals found in your profile; ranking will lack career-direction context
             </div>
           )}
 
           {confirmScan && (
             <div className="flex items-center gap-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
-              <span>当前结果尚未推送，继续扫描会丢弃</span>
-              <button onClick={startScan} className={BTN_PRIMARY}>继续扫描</button>
-              <button onClick={() => setConfirmScan(false)} className={BTN_GHOST}>取消</button>
+              <span>These results have not been emailed yet. A new scan will discard them.</span>
+              <button onClick={startScan} className={BTN_PRIMARY}>Scan anyway</button>
+              <button onClick={() => setConfirmScan(false)} className={BTN_GHOST}>Cancel</button>
             </div>
           )}
 
@@ -286,34 +323,34 @@ export default function JobScanPanel() {
             <div className="flex items-center gap-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
               <span>{interrupted.message}</span>
               {interrupted.action === 'resume' && (
-                <button onClick={resumeRank} disabled={disabled} className={BTN_PRIMARY}>继续 Rank</button>
+                <button onClick={resumeRank} disabled={disabled} className={BTN_PRIMARY}>Resume ranking</button>
               )}
               {interrupted.action === 'markPushed' && (
-                <button onClick={() => void markPushed()} disabled={disabled} className={BTN_PRIMARY}>标记为已推送</button>
+                <button onClick={() => void markPushed()} disabled={disabled} className={BTN_PRIMARY}>Mark as pushed</button>
               )}
             </div>
           )}
 
           {confirmRankAll && (
             <div className="flex items-center gap-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
-              <span>将调用 Claude {unrankedCount} 次，确定？</span>
-              <button onClick={rankAll} disabled={disabled} className={BTN_PRIMARY}>确定</button>
-              <button onClick={() => setConfirmRankAll(false)} className={BTN_GHOST}>取消</button>
+              <span>This will call Claude {unrankedCount} times. Continue?</span>
+              <button onClick={rankAll} disabled={disabled} className={BTN_PRIMARY}>Continue</button>
+              <button onClick={() => setConfirmRankAll(false)} className={BTN_GHOST}>Cancel</button>
             </div>
           )}
 
           {confirmPush && showPushConfirm(phase, pushable) && (
             <div className="flex items-center gap-3 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800">
-              <span>推送这 {pushable} {pushNoun}到邮箱？</span>
-              <button onClick={push} disabled={disabled || mailMissing.length > 0} className={BTN_PRIMARY}>推送</button>
-              <button onClick={() => setConfirmPush(false)} className={BTN_GHOST}>先不推</button>
+              <span>Email these {pushable} {pushNoun}?</span>
+              <button onClick={push} disabled={disabled || mailMissing.length > 0} className={BTN_PRIMARY}>Send</button>
+              <button onClick={() => setConfirmPush(false)} className={BTN_GHOST}>Not now</button>
             </div>
           )}
 
           {(groups.ranked.length > 0 || groups.errored.length > 0 || groups.excluded.length > 0) && (
             <section>
               <div className="mb-2 flex flex-wrap items-center gap-3">
-                <h3 className="text-sm font-semibold text-zinc-700">已排序 ({rankedAge.visible.length})</h3>
+                <h3 className="text-sm font-semibold text-zinc-700">Ranked ({rankedAge.visible.length})</h3>
                 <AgeChips value={ageDays} onChange={setAgeDays} hiddenUndated={hiddenUndated} />
                 {phase === 'ranked' && (
                   <button
@@ -321,17 +358,17 @@ export default function JobScanPanel() {
                     disabled={disabled || mailMissing.length > 0 || pushable === 0}
                     className={BTN_PRIMARY}
                   >
-                    {state?.pushedAt ? `推送 ${pushable} 条新结果` : '推送到邮箱'}
+                    {state?.pushedAt ? `Email ${pushable} new results` : 'Email results'}
                   </button>
                 )}
                 {groups.errored.length > 0 && canRank && (
                   <button onClick={retryFailed} disabled={disabled} className={BTN_GHOST}>
-                    重试失败 ({groups.errored.length})
+                    Retry failed ({groups.errored.length})
                   </button>
                 )}
-                {phase === 'pushed' && <span className="text-sm text-green-700">已推送 ✓</span>}
+                {phase === 'pushed' && <span className="text-sm text-green-700">Pushed ✓</span>}
                 {mailMissing.length > 0 && (
-                  <span className="text-xs text-amber-700">缺少邮件配置: {mailMissing.join(', ')}</span>
+                  <span className="text-xs text-amber-700">Missing mail settings: {mailMissing.join(', ')}</span>
                 )}
               </div>
               <ul className="divide-y divide-zinc-100 rounded-lg border border-zinc-200">
@@ -341,18 +378,18 @@ export default function JobScanPanel() {
                 {groups.errored.map((j) => (
                   <li key={j.key} className="px-3 py-2 text-sm">
                     <span className="text-zinc-800">{j.title} · {j.company}</span>
-                    <div className="text-xs text-red-600">Rank 失败: {j.rankError}</div>
+                    <div className="text-xs text-red-600">Rank failed: {displayReason(j.rankError)}</div>
                   </li>
                 ))}
               </ul>
               {excludedAge.visible.length > 0 && (
                 <div className="mt-3">
-                  <h3 className="mb-1 text-sm font-semibold text-zinc-500">✕ 已排除 ({excludedAge.visible.length})</h3>
+                  <h3 className="mb-1 text-sm font-semibold text-zinc-500">✕ Excluded ({excludedAge.visible.length})</h3>
                   <ul className="divide-y divide-zinc-100 rounded-lg border border-zinc-200 bg-zinc-50">
                     {excludedAge.visible.map((j) => (
                       <li key={j.key} className="px-3 py-2 text-sm text-zinc-500">
                         {j.title} · {j.company}
-                        <span className="ml-2 text-xs text-zinc-400">{j.rank?.excludedReason}</span>
+                        <span className="ml-2 text-xs text-zinc-400">{displayReason(j.rank?.excludedReason)}</span>
                       </li>
                     ))}
                   </ul>
@@ -365,7 +402,7 @@ export default function JobScanPanel() {
               <div className="mb-2 flex flex-wrap items-center gap-3 text-sm">
                 <label className="flex items-center gap-1.5 text-zinc-600">
                   <input type="checkbox" checked={allVisibleTicked} onChange={toggleAll} />
-                  全选
+                  Select all
                 </label>
                 {FITS.map((f) => (
                   <button
@@ -386,10 +423,10 @@ export default function JobScanPanel() {
                     disabled={disabled || tickedKeys.length === 0}
                     className={BTN_PRIMARY}
                   >
-                    Rank 已选 ({tickedKeys.length}){hiddenTicked > 0 && ` (含 ${hiddenTicked} 条被筛选隐藏)`}
+                    Rank selected ({tickedKeys.length}){hiddenTicked > 0 && ` (incl. ${hiddenTicked} hidden by filters)`}
                   </button>
                   <button onClick={onRankAllClick} disabled={disabled || unrankedCount === 0} className={BTN_GHOST}>
-                    Rank 全部 ({unrankedCount})
+                    Rank all ({unrankedCount})
                   </button>
                 </div>
               </div>
@@ -397,7 +434,7 @@ export default function JobScanPanel() {
                 {visible.map((j) => (
                   <ScanRow key={j.key} job={j} now={now} checked={ticked.has(j.key)} onToggle={() => toggleTick(j.key)} />
                 ))}
-                {visible.length === 0 && <li className="px-3 py-3 text-sm text-zinc-400">当前筛选下没有岗位</li>}
+                {visible.length === 0 && <li className="px-3 py-3 text-sm text-zinc-400">No jobs match the current filters</li>}
               </ul>
             </section>
           )}
@@ -410,7 +447,7 @@ export default function JobScanPanel() {
 function AgeChips({ value, onChange, hiddenUndated }: { value: number | null; onChange: (d: number | null) => void; hiddenUndated: number }) {
   return (
     <div className="flex items-center gap-1.5 text-xs text-zinc-500">
-      <span>发布于:</span>
+      <span>Posted:</span>
       {AGE_CHIPS.map((c) => (
         <button
           key={c.label}
@@ -423,14 +460,14 @@ function AgeChips({ value, onChange, hiddenUndated }: { value: number | null; on
           {c.label}
         </button>
       ))}
-      {value !== null && hiddenUndated > 0 && <span>{hiddenUndated} 条无日期已隐藏</span>}
+      {value !== null && hiddenUndated > 0 && <span>{hiddenUndated} undated hidden</span>}
     </div>
   )
 }
 
 function PostedAt({ iso, now }: { iso: string; now: Date }) {
   return (
-    <span className="shrink-0 text-xs text-zinc-400" title={iso ? `上架 ${iso.slice(0, 10)}` : undefined}>
+    <span className="shrink-0 text-xs text-zinc-400" title={iso ? `Posted ${iso.slice(0, 10)}` : undefined}>
       {formatPosted(iso, now)}
     </span>
   )
@@ -439,14 +476,14 @@ function PostedAt({ iso, now }: { iso: string; now: Date }) {
 function ScanRow({ job, now, checked, onToggle }: { job: ScanJob; now: Date; checked: boolean; onToggle: () => void }) {
   return (
     <li className="flex items-center gap-3 px-3 py-2 text-sm">
-      <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`选择 ${job.title}`} />
+      <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`Select ${job.title}`} />
       <span className={`rounded px-1.5 py-0.5 text-xs ${FIT_STYLE[job.fit]}`}>{job.fit}</span>
       <span className="min-w-0 flex-1 truncate text-zinc-900" title={job.title}>{job.title}</span>
       <span className="truncate text-zinc-600">{job.company}</span>
       <span className="truncate text-xs text-zinc-400" title={job.locations.join(' / ')}>{locationText(job.locations)}</span>
       <PostedAt iso={job.postedAt} now={now} />
       <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-500">{sourceLabel(job.source)}</span>
-      <a href={job.url} target="_blank" rel="noreferrer" className="text-zinc-400 hover:text-zinc-900" aria-label="打开链接">↗</a>
+      <a href={job.url} target="_blank" rel="noreferrer" className="text-zinc-400 hover:text-zinc-900" aria-label="Open link">↗</a>
     </li>
   )
 }
@@ -462,18 +499,18 @@ function RankedRow({ job, now, open, onToggle }: { job: ScanJob; now: Date; open
         <button onClick={onToggle} className="min-w-0 flex-1 truncate text-left text-zinc-900 hover:underline" aria-expanded={open}>
           {job.title} · {job.company}
         </button>
-        {job.pushedAt && <span className="text-xs text-green-700">已推送</span>}
+        {job.pushedAt && <span className="text-xs text-green-700">Pushed</span>}
         <PostedAt iso={job.postedAt} now={now} />
-        <a href={job.url} target="_blank" rel="noreferrer" className="text-zinc-400 hover:text-zinc-900" aria-label="打开链接">↗</a>
+        <a href={job.url} target="_blank" rel="noreferrer" className="text-zinc-400 hover:text-zinc-900" aria-label="Open link">↗</a>
       </div>
       {open && (
         <div className="mt-2 grid gap-3 pl-11 text-xs sm:grid-cols-2">
           <div>
-            <div className="mb-1 font-semibold text-green-700">优势</div>
+            <div className="mb-1 font-semibold text-green-700">Strengths</div>
             <ul className="list-disc space-y-0.5 pl-4 text-zinc-600">{r.strengths.map((s, i) => <li key={i}>{s}</li>)}</ul>
           </div>
           <div>
-            <div className="mb-1 font-semibold text-red-700">差距</div>
+            <div className="mb-1 font-semibold text-red-700">Gaps</div>
             <ul className="list-disc space-y-0.5 pl-4 text-zinc-600">{r.gaps.map((s, i) => <li key={i}>{s}</li>)}</ul>
           </div>
         </div>

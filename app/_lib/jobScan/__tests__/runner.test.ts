@@ -142,9 +142,9 @@ describe('startScan', () => {
     const many = Array.from({ length: 230 }, (_, i) => raw({ title: `Software Engineer ${i}`, company: `Co${i}` }))
     await startScan({}, deps({ call, sources: { freehire: ok('freehire', many) } }))
     expect(snapshots).toEqual([
-      { done: 0, total: 3, label: '初筛 title…' },
-      { done: 1, total: 3, label: '初筛 title…' },
-      { done: 2, total: 3, label: '初筛 title…' },
+      { done: 0, total: 3, label: 'Triaging titles…' },
+      { done: 1, total: 3, label: 'Triaging titles…' },
+      { done: 2, total: 3, label: 'Triaging titles…' },
     ])
     expect(readState(root).jobs).toHaveLength(230)
   })
@@ -302,7 +302,7 @@ describe('startRank', () => {
     await startRank('all', deps({ call: c.call }))
     const s = readState(root)
     expect(c.calls.rank).toEqual([])
-    expect(s.jobs[0].rankError).toBe('JD 获取失败')
+    expect(s.jobs[0].rankError).toBe('Could not fetch the JD')
     // nothing got a score → back to 'scanned', so no empty digest can be pushed
     expect(s.phase).toBe('scanned')
   })
@@ -320,7 +320,7 @@ describe('startRank', () => {
     expect(c.calls.rank).toEqual(['AI Engineer'])
     const s = readState(root)
     const fe = s.jobs.find((j) => j.title === 'Frontend Engineer')!
-    expect(fe.rank).toMatchObject({ excluded: true, reposted: true, excludedReason: 'LinkedIn 重新发布（Reposted）' })
+    expect(fe.rank).toMatchObject({ excluded: true, reposted: true, excludedReason: 'Reposted on LinkedIn' })
     expect(fe.rankError).toBeUndefined()
     expect(s.phase).toBe('ranked')
     const row = readLog(root).find((r) => r.title === 'Frontend Engineer')!
@@ -335,7 +335,7 @@ describe('startRank', () => {
     await startRank('all', deps({ call: c.call, fetch: (async () => new Response(listing)) as unknown as typeof fetch }))
     expect(c.calls.rank).toEqual(['AI Engineer'])
     const fe = readState(root).jobs.find((j) => j.title === 'Frontend Engineer')!
-    expect(fe.rank).toMatchObject({ excluded: true, offline: true, excludedReason: '岗位已下线' })
+    expect(fe.rank).toMatchObject({ excluded: true, offline: true, excludedReason: 'Job is no longer online' })
     expect(fe.rankError).toBeUndefined()
     expect(readLog(root).find((r) => r.title === 'Frontend Engineer')).toMatchObject({ score: null, grade: 'Offline' })
   })
@@ -400,7 +400,7 @@ describe('push', () => {
 
     expect(s.jobs.every((j) => j.pushedAt === NOW.toISOString())).toBe(true)
 
-    await expect(push(deps({ send }))).rejects.toThrow('没有可推送的排序结果')
+    await expect(push(deps({ send }))).rejects.toThrow('No ranked results to push')
     expect(sent).toHaveLength(1)
   })
 
@@ -465,7 +465,7 @@ describe('guards against double pushes', () => {
     await startRank('all', deps({ call }))
     expect(readState(root).phase).toBe('ranked')
     const { mails, send } = spySend()
-    await expect(push(deps({ send }))).rejects.toThrow('没有可推送的岗位')
+    await expect(push(deps({ send }))).rejects.toThrow('Nothing new to push')
     expect(mails).toHaveLength(0)
   })
 
@@ -486,7 +486,7 @@ describe('guards against double pushes', () => {
     const c = fakeCall()
     await startRank('all', deps({ call: c.call }))
     expect(c.calls.rank).toEqual([])
-    expect(readState(root)).toMatchObject({ phase: 'scanning', error: '上次扫描被中断，请重新扫描' })
+    expect(readState(root)).toMatchObject({ phase: 'scanning', error: 'The last scan was interrupted. Please scan again.' })
     const { mails, send } = spySend()
     await expect(push(deps({ send }))).rejects.toThrow()
     expect(mails).toHaveLength(0)
@@ -514,7 +514,7 @@ describe('guards against double pushes', () => {
     const c = fakeCall()
     await startRank('all', deps({ call: c.call }))
     expect(c.calls.rank).toEqual([])
-    expect(readState(root)).toMatchObject({ phase: 'pushing', error: '上次推送结果未知，请检查邮箱' })
+    expect(readState(root)).toMatchObject({ phase: 'pushing', error: 'The last push may or may not have gone out. Check your inbox.' })
   })
 
   it('rank resumes a leftover ranking phase (interruptedFrom ranking)', async () => {
@@ -539,10 +539,10 @@ describe('guards against double pushes', () => {
 
   it('markPushed refuses unless the push outcome is unknown, and when busy', async () => {
     await rankedBatch()
-    expect(() => markPushed(deps())).toThrow('没有待确认的推送')
+    expect(() => markPushed(deps())).toThrow('No push awaiting confirmation')
     const s0 = readState(root)
     writeState({ ...s0, phase: 'pushing', jobs: s0.jobs.map((j) => ({ ...j, pushedAt: NOW.toISOString() })) }, root)
-    expect(() => markPushed(deps())).toThrow('没有可推送的岗位')
+    expect(() => markPushed(deps())).toThrow('Nothing new to push')
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
     const run = startScan({}, deps({ sources: { freehire: async () => { await gate; return ok('freehire', [])() } } }))
@@ -561,7 +561,7 @@ describe('guards against double pushes', () => {
     }
     const r = await push(deps({ send }))
     expect(r.sent).toBe(2)
-    expect(r.warning).toMatch(/^邮件已发送，但记录失败: /)
+    expect(r.warning).toMatch(/^Email sent, but recording it failed: /)
     expect(mails).toHaveLength(1)
     // the log was written first, so a retry cannot re-send these jobs
     expect(readLog(root).every((r) => r.pushedAt === '2026-12-07')).toBe(true)
@@ -597,8 +597,37 @@ describe('scan window', () => {
     expect(readState(root).scanDays).toBe(14)
   })
 
+  it('since drops jobs posted before it, keeps undated ones, and is remembered', async () => {
+    const since = new Date(2026, 11, 7, 10, 0, 0).toISOString()
+    const seenSince: (string | undefined)[] = []
+    await startScan({ days: 1, since }, deps({
+      sources: {
+        freehire: async (cfg) => {
+          seenSince.push(cfg.since)
+          return ok('freehire', [
+            raw({ title: 'Old Software Engineer', company: 'A', postedAt: new Date(2026, 11, 7, 9, 0, 0).toISOString() }),
+            raw({ title: 'New Software Engineer', company: 'B', postedAt: new Date(2026, 11, 7, 11, 0, 0).toISOString() }),
+            raw({ title: 'Undated Software Engineer', company: 'C', postedAt: '' }),
+          ])()
+        },
+      },
+    }))
+    expect(seenSince).toEqual([since])
+    const s = readState(root)
+    expect(s.jobs.map((j) => j.title).sort()).toEqual(['New Software Engineer', 'Undated Software Engineer'])
+    expect(s.scanSince).toBe(since)
+    expect(s.scanDays).toBe(1)
+  })
+
+  it('a preset scan clears a remembered since', async () => {
+    writeState({ ...EMPTY_STATE, scanSince: '2026-12-07T09:00:00.000Z' }, root)
+    await startScan({ days: 3 }, deps({ sources: { freehire: ok('freehire', []) } }))
+    expect(readState(root).scanSince).toBeNull()
+  })
+
   it('EMPTY_STATE remembers 14 days', () => {
     expect(EMPTY_STATE.scanDays).toBe(14)
+    expect(EMPTY_STATE.scanSince).toBeNull()
   })
 })
 
@@ -614,7 +643,7 @@ describe('retry after push', () => {
     return async (args) => {
       if (args.effort === 'low') return base(args)
       const title = /^Title: (.*)$/m.exec(args.user)![1]
-      if (plan[title] === 'fail') throw new Error('JD 获取失败')
+      if (plan[title] === 'fail') throw new Error('Could not fetch the JD')
       if (plan[title] === 'german') return { ...rankOut(), language: { verdict: 'FAIL', quote: 'fließend Deutsch' } }
       return rankOut()
     }
@@ -648,7 +677,7 @@ describe('retry after push', () => {
     expect(s.phase).toBe('pushed')
     expect(s.pushedAt).toBe(LATER.toISOString())
     expect(readLog(root).find((r) => r.title === 'Platform Engineer')!.pushedAt).toBe('2026-12-07')
-    await expect(push(deps({ send: second.send }))).rejects.toThrow('没有可推送的排序结果')
+    await expect(push(deps({ send: second.send }))).rejects.toThrow('No ranked results to push')
     expect(second.mails).toHaveLength(1)
   })
 
@@ -657,7 +686,7 @@ describe('retry after push', () => {
     await startRank([keyOf('Platform Engineer')], deps({ call: callFor({ 'Platform Engineer': 'german' }) }))
     expect(readState(root).phase).toBe('pushed')
     const { mails, send } = spy()
-    await expect(push(deps({ send }))).rejects.toThrow('没有可推送的排序结果')
+    await expect(push(deps({ send }))).rejects.toThrow('No ranked results to push')
     expect(mails).toHaveLength(0)
   })
 
