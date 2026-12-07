@@ -145,6 +145,15 @@ describe('rankJob', () => {
   })
 })
 
+describe('rankJob now', () => {
+  it('judges urgency against the injected clock, not the wall clock', async () => {
+    const call: CallModel = async () => raw({ deadline: '2030-01-05' })
+    const j = { key: 'x', title: 't', company: 'c', locations: [], url: '', source: 'linkedin', sourceId: '1', postedAt: '', fit: 'High', selected: true, preferred: false } as ScanJob
+    expect((await rankJob(j, 'jd', 'p', call, new Date(2030, 0, 1))).urgent).toBe(true)
+    expect((await rankJob(j, 'jd', 'p', call, new Date(2029, 0, 1))).urgent).toBe(false)
+  })
+})
+
 describe('RANK_SCHEMA', () => {
   it('avoids constraint keywords unsupported by structured output', () => {
     const banned = ['minimum', 'maximum', 'minItems', 'maxItems', 'minLength', 'maxLength', 'pattern']

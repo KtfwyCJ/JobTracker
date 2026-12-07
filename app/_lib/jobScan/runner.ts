@@ -268,7 +268,7 @@ export function startRank(keys: string[] | 'all', deps: Partial<RunnerDeps> = {}
             try {
               const jd = await fetchJd(job, d.fetch)
               if (jd === null) update(key, { rankError: 'JD 获取失败' })
-              else update(key, { rank: await rankJob(job, jd, profile, d.call) })
+              else update(key, { rank: await rankJob(job, jd, profile, d.call, d.now()) })
             } catch (e) {
               update(key, { rankError: errMessage(e) })
             }

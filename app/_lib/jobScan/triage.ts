@@ -2,6 +2,7 @@ import { anthropicCall, type CallModel } from '../resume/llm'
 import type { Fit } from './types'
 
 const BATCH_SIZE = 100
+const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
 const FITS = ['High', 'Medium', 'Low']
 
 const TRIAGE_SCHEMA = {
@@ -60,7 +61,7 @@ export async function triageTitles(
   const system = systemPrompt(profile)
   for (let i = 0; i < items.length; i += BATCH_SIZE) {
     const batch = items.slice(i, i + BATCH_SIZE)
-    const user = batch.map((it, j) => `${j + 1}. ${it.title} — ${it.company}`).join('\n')
+    const user = batch.map((it, j) => `${j + 1}. ${oneLine(it.title)} — ${oneLine(it.company)}`).join('\n')
     let fits: Fit[]
     try {
       fits = parseBatch(await call({ system, user, schema: TRIAGE_SCHEMA, effort: 'low' }), batch.length)

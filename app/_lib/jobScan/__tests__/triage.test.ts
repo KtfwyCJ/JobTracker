@@ -52,6 +52,21 @@ describe('triageTitles', () => {
     expect(out.get('k200')).toBe('High')
   })
 
+  it('collapses whitespace and newlines in title/company so numbering stays one line per job', async () => {
+    let user = ''
+    const call: CallModel = async (args) => {
+      user = args.user
+      return allHigh(args)
+    }
+    const items = [
+      { key: 'a', title: 'Senior\n  Frontend   Engineer\n', company: ' Acme\r\nGmbH ' },
+      { key: 'b', title: 'AI Engineer', company: 'Beta' },
+    ]
+    const out = await triageTitles(items, 'p', call)
+    expect(user.split('\n')).toEqual(['1. Senior Frontend Engineer — Acme GmbH', '2. AI Engineer — Beta'])
+    expect([...out.values()]).toEqual(['High', 'High'])
+  })
+
   it('puts definitions and profile in the system prompt', async () => {
     let system = ''
     let schema: unknown

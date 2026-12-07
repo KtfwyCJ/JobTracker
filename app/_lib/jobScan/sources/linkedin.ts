@@ -63,5 +63,10 @@ export async function searchLinkedIn(cfg: ScanConfig, f: Fetch = fetch): Promise
   const limit = pLimit(4)
   await Promise.all(requests.slice(1).map((r) => limit(() => run(r))))
 
-  return summarize('linkedin', [...byId.values()], okCount, blocked, lastError)
+  const jobs = [...byId.values()]
+  // Rate-limited part-way: keep what we got, but don't let it look like a full result.
+  if (blocked && okCount > 0) {
+    return { jobs, status: { source: 'linkedin', status: 'blocked', count: jobs.length, error: '部分请求被限流' } }
+  }
+  return summarize('linkedin', jobs, okCount, blocked, lastError)
 }

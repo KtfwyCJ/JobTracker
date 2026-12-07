@@ -19,6 +19,15 @@ describe('normalize', () => {
     expect(normalizeTitle('Senior Frontend Engineer (all genders)')).toBe('senior frontend engineer')
     expect(normalizeTitle('Senior Frontend Engineer (w/m/d)')).toBe('senior frontend engineer')
     expect(normalizeTitle('Senior Frontend Engineer (m/f/d)')).toBe('senior frontend engineer')
+    expect(normalizeTitle('Senior Frontend Engineer (gn)')).toBe('senior frontend engineer')
+    expect(normalizeTitle('Senior Frontend Engineer (gn*)')).toBe('senior frontend engineer')
+    expect(normalizeTitle('Senior Frontend Engineer (m/w/divers)')).toBe('senior frontend engineer')
+    expect(normalizeTitle('Senior Frontend Engineer (w/m/div)')).toBe('senior frontend engineer')
+    expect(normalizeTitle('Senior Frontend Engineer (w/m/div.)')).toBe('senior frontend engineer')
+    expect(normalizeTitle('Senior Frontend Engineer m/w/d')).toBe('senior frontend engineer')
+    expect(normalizeTitle('Senior Frontend Engineer - m/w/d')).toBe('senior frontend engineer')
+    // a slash inside the role is not a gender marker
+    expect(normalizeTitle('Frontend/Backend Engineer')).toBe('frontend/backend engineer')
   })
 
   it('normalizeCompany strips legal suffixes', () => {

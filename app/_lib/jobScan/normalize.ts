@@ -1,6 +1,16 @@
 import type { RawScanJob, ScanJob } from './types'
 
-const GENDER_SUFFIX = /\(\s*(?:[mwfdx]\s*[/|]\s*)+[mwfdx]\s*\)|\(\s*all\s+genders?\s*\)/gi
+// One gender token: m/w/f/d/x, or div / div. / divers.
+const G = String.raw`(?:[mwfdx]|div(?:ers|\.)?)`
+const GENDER_SUFFIX = new RegExp(
+  [
+    String.raw`\(\s*(?:${G}\s*[/|]\s*)+${G}\s*\)`, // (m/w/d), (w/m/div), (m/w/divers)
+    String.raw`\(\s*all\s+genders?\s*\)`, // (all genders)
+    String.raw`\(\s*gn\*?\s*\)`, // (gn), (gn*)
+    String.raw`(?:^|\s)(?:[-–|]\s*)?[mwfdx]\s*/\s*[mwfdx]\s*/\s*[mwfdx]\s*$`, // trailing bare "m/w/d"
+  ].join('|'),
+  'gi',
+)
 const LEGAL_SUFFIX = /\b(?:gmbh\s*&\s*co\.?\s*kg|gmbh|ag|se|kg|inc\.?|ltd\.?|llc|corp\.?)(?=\s|,|$)/gi
 
 const GERMAN_WORDS = [

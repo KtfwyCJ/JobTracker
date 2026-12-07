@@ -53,6 +53,14 @@ describe('searchLinkedIn', () => {
     expect(r.status.status).toBe('blocked')
   })
 
+  it('a 429 after some successes reports blocked with the partial count', async () => {
+    let n = 0
+    const { f } = fakeFetch(() => (n++ === 0 ? text(fx('linkedin-search.html')) : text('', 429)))
+    const r = await searchLinkedIn(cfg, f)
+    expect(r.jobs).toHaveLength(2)
+    expect(r.status).toEqual({ source: 'linkedin', status: 'blocked', count: 2, error: '部分请求被限流' })
+  })
+
   it('reports error when requests fail without 429', async () => {
     const { f } = fakeFetch(() => {
       throw new Error('net down')
