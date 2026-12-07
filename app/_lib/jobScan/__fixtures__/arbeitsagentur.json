@@ -1,0 +1,27 @@
+{
+  "_note": "SYNTHETIC: rest.arbeitsagentur.de returned HTTP 403 'No match found for request' on 2026-12-07 for /pc/v4/jobs, /pc/v4/app/jobs and /pc/v3/jobs. Shape follows the bundesAPI/jobsuche-api documentation.",
+  "stellenangebote": [
+    {
+      "beruf": "Softwareentwickler/in",
+      "titel": "AI Engineer (m/w/d)",
+      "refnr": "10001-1234567890-S",
+      "arbeitsort": { "ort": "Karlsruhe", "region": "Baden-Württemberg", "land": "Deutschland" },
+      "arbeitgeber": "Beispiel Software GmbH",
+      "aktuelleVeroeffentlichungsdatum": "2026-12-03",
+      "eintrittsdatum": "2027-01-01",
+      "modifikationsTimestamp": "2026-12-03T10:00:00.000"
+    },
+    {
+      "beruf": "Entwickler/in",
+      "titel": "Frontend Engineer",
+      "refnr": "10002-9876543210-S",
+      "arbeitsort": { "ort": "Berlin", "region": "Berlin", "land": "Deutschland" },
+      "arbeitgeber": "Muster AG",
+      "aktuelleVeroeffentlichungsdatum": "2026-12-05",
+      "externeUrl": "https://jobs.muster.example/frontend-engineer"
+    }
+  ],
+  "maxErgebnisse": 2,
+  "page": 1,
+  "size": 100
+}

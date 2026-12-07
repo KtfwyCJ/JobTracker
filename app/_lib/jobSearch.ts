@@ -60,7 +60,7 @@ export function countryCodeFor(country: string): string {
   return COUNTRY_CODES[country.trim().toLowerCase()] ?? ''
 }
 
-const BROWSER_UA =
+export const BROWSER_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
 
 /**
@@ -86,7 +86,7 @@ export function keywordClusters(keywords: string[]): string[] {
 
 // ── LinkedIn guest API ───────────────────────────────────────────────────────
 
-function decodeEntities(s: string): string {
+export function decodeEntities(s: string): string {
   return s
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
@@ -97,7 +97,7 @@ function decodeEntities(s: string): string {
     .replace(/&nbsp;/g, ' ')
 }
 
-function parseLinkedInHTML(html: string): JobPosting[] {
+export function parseLinkedInHTML(html: string): JobPosting[] {
   const jobs: JobPosting[] = []
   for (const part of html.split(/(?=<li\b)/)) {
     const id = part.match(/data-entity-urn="urn:li:jobPosting:(\d+)"/)?.[1]
