@@ -6,9 +6,10 @@ import type { Evidence, Plan } from './types'
 const ESC: Record<string, string> = {
   '\\': '\\textbackslash{}', '&': '\\&', '%': '\\%', $: '\\$', '#': '\\#', _: '\\_',
   '{': '\\{', '}': '\\}', '~': '\\textasciitilde{}', '^': '\\textasciicircum{}',
+  '∼': '$\\sim$', // U+223C TILDE OPERATOR (e.g. "∼40 min"): not mapped by pdflatex's utf8 inputenc
 }
 
-export const escapeLatex = (s: string): string => s.replace(/[\\&%$#_{}~^]/g, c => ESC[c])
+export const escapeLatex = (s: string): string => s.replace(/[\\&%$#_{}~^∼]/g, c => ESC[c])
 
 /** Escape raw text, wrapping the first occurrence of each bold term in \textbf. */
 function boldText(text: string, terms: string[]): string {

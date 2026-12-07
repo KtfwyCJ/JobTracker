@@ -31,6 +31,9 @@ describe('escapeLatex', () => {
     expect(escapeLatex('50% R&D C# a_b')).toBe('50\\% R\\&D C\\# a\\_b')
     expect(escapeLatex('\\ $ { } ~ ^')).toBe('\\textbackslash{} \\$ \\{ \\} \\textasciitilde{} \\textasciicircum{}')
   })
+  it('maps the Unicode tilde operator to math mode', () => {
+    expect(escapeLatex('from ∼2 h to ∼40 min')).toBe('from $\\sim$2 h to $\\sim$40 min')
+  })
 })
 
 describe('renderTex', () => {
