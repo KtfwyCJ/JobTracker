@@ -1,5 +1,6 @@
 import { BROWSER_UA, parseLinkedInHTML } from '../../jobSearch'
 import type { ScanConfig } from '../config'
+import { fetchLinkedInDetail } from '../jd'
 import type { RawScanJob } from '../types'
 import { pLimit } from '../limit'
 import { errMessage, FETCH_TIMEOUT_MS, HttpError, summarize, type Fetch, type SourceResult } from './shared'
@@ -69,4 +70,34 @@ export async function searchLinkedIn(cfg: ScanConfig, f: Fetch = fetch): Promise
     return { jobs, status: { source: 'linkedin', status: 'blocked', count: jobs.length, error: 'Some requests were rate-limited' } }
   }
   return summarize('linkedin', jobs, okCount, blocked, lastError)
+}
+
+/**
+ * For LinkedIn candidates only, open each job page one at a time: drop reposts and keep the JD.
+ * LinkedIn rate-limits hard, so requests are spaced out and verification stops at the first
+ * 403/429; jobs not checked (or whose page could not be read) are kept and checked again at rank time.
+ */
+export async function verifyLinkedIn<T extends { source: string; sourceId: string; description?: string }>(
+  jobs: T[],
+  f: Fetch,
+  opts: { delayMs?: number; onProgress?: (done: number, total: number) => void } = {},
+): Promise<T[]> {
+  const delayMs = opts.delayMs ?? 400
+  const total = jobs.filter((j) => j.source === 'linkedin').length
+  const out: T[] = []
+  let blocked = false
+  let done = 0
+  for (const j of jobs) {
+    if (j.source !== 'linkedin' || blocked) {
+      out.push(j)
+      continue
+    }
+    if (done > 0 && delayMs > 0) await new Promise((r) => setTimeout(r, delayMs))
+    const d = await fetchLinkedInDetail(j.sourceId, f)
+    opts.onProgress?.(++done, total)
+    if (d.status === 'blocked') blocked = true
+    if (d.status !== 'ok') out.push(j)
+    else if (!d.reposted) out.push(d.text ? { ...j, description: d.text } : j)
+  }
+  return out
 }

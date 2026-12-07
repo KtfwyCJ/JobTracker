@@ -77,19 +77,33 @@ export function isLinkedInRepost(html: string): boolean {
   return /\brepost/i.test(posted)
 }
 
-async function linkedinJd(id: string, f: Fetch): Promise<JdDetail> {
+export interface LinkedInDetail {
+  status: 'ok' | 'blocked' | 'error'
+  text: string | null
+  reposted: boolean
+}
+
+/** LinkedIn's guest job page: JD text and the "Reposted" marker; 'blocked' on 403/429. */
+export async function fetchLinkedInDetail(id: string, f: Fetch): Promise<LinkedInDetail> {
   try {
     const res = await get(f, `https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${id}`)
-    if (!res.ok) return { text: null, reposted: false }
+    if (res.status === 403 || res.status === 429) return { status: 'blocked', text: null, reposted: false }
+    if (!res.ok) return { status: 'error', text: null, reposted: false }
     const html = await res.text()
     const reposted = isLinkedInRepost(html)
     const markup = html.match(/show-more-less-html__markup[^>]*>([\s\S]*?)<\/div>/)?.[1]
-    if (!markup) return { text: null, reposted }
-    const text = htmlToText(markup)
-    return { text: text.length >= MIN_JD_CHARS ? text : null, reposted }
+    const text = markup ? htmlToText(markup) : ''
+    return { status: 'ok', text: text.length >= MIN_JD_CHARS ? text : null, reposted }
   } catch {
-    return { text: null, reposted: false }
+    return { status: 'error', text: null, reposted: false }
   }
+}
+
+async function linkedinJd(job: Pick<ScanJob, 'sourceId' | 'description'>, f: Fetch): Promise<JdDetail> {
+  // The scan already read the page (and checked for a repost) when it verified the posting.
+  if (job.description && job.description.length >= MIN_JD_CHARS) return { text: job.description, reposted: false }
+  const d = await fetchLinkedInDetail(job.sourceId, f)
+  return { text: d.text, reposted: d.reposted }
 }
 
 /** GermanTechJobs pages are client-rendered; the job is embedded as `window.__detailedJob = {...}`. */
@@ -176,7 +190,7 @@ export async function fetchJdDetail(
   job: Pick<ScanJob, 'source' | 'sourceId' | 'url' | 'description'>,
   f: Fetch = fetch
 ): Promise<JdDetail> {
-  if (job.source === 'linkedin') return linkedinJd(job.sourceId, f)
+  if (job.source === 'linkedin') return linkedinJd(job, f)
   const plain = (text: string | null): JdDetail => ({ text, reposted: false })
   if (job.source === 'arbeitsagentur') {
     return plain((await arbeitsagenturJd(job.sourceId, f)) ?? (await genericJd(job.url, f)))

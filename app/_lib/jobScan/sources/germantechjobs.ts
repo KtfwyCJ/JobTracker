@@ -15,6 +15,8 @@ interface GtjJob {
   actualCity?: string
   cityCategory?: string
   postalCode?: string
+  /** Language the listing is written in ('German' for ~97% of the feed). */
+  language?: string
 }
 
 /**
@@ -42,6 +44,7 @@ export async function searchGermanTechJobs(cfg: ScanConfig, f: Fetch = fetch): P
     const rows = (await res.json()) as GtjJob[]
     for (const j of Array.isArray(rows) ? rows : []) {
       if (!j._id || !j.jobUrl || !j.name || j.isPaused === true) continue
+      if (j.language === 'German') continue
       const posted = Date.parse(j.activeFrom ?? '')
       if (Number.isNaN(posted) || posted < cutoff) continue
       const location = germanLocation(j)

@@ -9,6 +9,8 @@ import { offlineRank, rankJob, repostRank, sortRanked } from './rank'
 import { SOURCES, type Fetch, type SourceResult } from './sources'
 import { errMessage } from './sources/shared'
 import { verifyGermanTechJobs } from './sources/germantechjobs'
+import { verifyLinkedIn } from './sources/linkedin'
+import { isGermanText } from './lang'
 import { EMPTY_STATE, readState, writeState } from './state'
 import { isTargetLocation } from './targetLocation'
 import { TRIAGE_BATCH_SIZE, triageTitles } from './triage'
@@ -159,10 +161,19 @@ export function startScan(opts: { days?: number; since?: string } = {}, deps: Pa
       // GermanTechJobs dates are re-activation dates: check each candidate's real first-posted date.
       const cutoff = cfg.since ? Date.parse(cfg.since) : d.now().getTime() - cfg.days * 86_400_000
       const verifyLabel = 'Checking GermanTechJobs posting dates…'
-      const fresh = await verifyGermanTechJobs(unseen, d.fetch, cutoff, (done, total) => {
+      const gtjChecked = await verifyGermanTechJobs(unseen, d.fetch, cutoff, (done, total) => {
         state.progress = { done, total, label: verifyLabel }
         save()
       })
+      // LinkedIn reposts look new: open each candidate's page (slowly) and drop reposts.
+      const liChecked = await verifyLinkedIn(gtjChecked, d.fetch, {
+        onProgress: (done, total) => {
+          state.progress = { done, total, label: 'Checking LinkedIn postings…' }
+          save()
+        },
+      })
+      // A JD written in German almost always requires German: drop it before paying for triage.
+      const fresh = liChecked.filter((j) => !(j.description && isGermanText(j.description)))
 
       const triageLabel = 'Triaging titles…'
       state.progress = { done: 0, total: Math.ceil(fresh.length / TRIAGE_BATCH_SIZE), label: triageLabel }

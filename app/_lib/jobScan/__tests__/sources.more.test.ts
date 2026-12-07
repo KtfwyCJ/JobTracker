@@ -84,8 +84,21 @@ describe('searchWorkable', () => {
 })
 
 describe('searchGermanTechJobs', () => {
+  const english = () => JSON.stringify(JSON.parse(fx('germantechjobs.json')).map((r: Record<string, unknown>) => ({ ...r, language: 'English' })))
+
+  it('drops jobs whose listing language is German', async () => {
+    const { f } = fakeFetch(() => text(fx('germantechjobs.json')))
+    const r = await searchGermanTechJobs(cfg, f)
+    // the fixture's two German-language rows go; the English one is Swiss (postcode) and goes too
+    expect(r.jobs).toEqual([])
+    const rows = JSON.parse(fx('germantechjobs.json'))
+    rows[0].language = 'English'
+    const g = fakeFetch(() => text(JSON.stringify(rows)))
+    expect((await searchGermanTechJobs(cfg, g.f)).jobs.map((j) => j.sourceId)).toEqual(['6b131d8b96d7ff2cb362c175'])
+  })
+
   it('maps fields exactly, one GET, rejects Swiss postal codes', async () => {
-    const { f, calls } = fakeFetch(() => text(fx('germantechjobs.json')))
+    const { f, calls } = fakeFetch(() => text(english()))
     const r = await searchGermanTechJobs(cfg, f)
     expect(calls).toEqual(['https://germantechjobs.de/api/jobsLight'])
     expect(r.status).toEqual({ source: 'germantechjobs', status: 'ok', count: 2 })
@@ -102,7 +115,7 @@ describe('searchGermanTechJobs', () => {
   })
 
   it('drops paused and jobs older than cfg.days', async () => {
-    const rows = JSON.parse(fx('germantechjobs.json'))
+    const rows = JSON.parse(english())
     rows[0].isPaused = true
     rows[1].activeFrom = '2026-11-01T00:00:00.000+01:00'
     const { f } = fakeFetch(() => text(JSON.stringify(rows)))
