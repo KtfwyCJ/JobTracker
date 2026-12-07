@@ -5,9 +5,9 @@ import path from 'node:path'
 import type { CallModel } from '../../resume/llm'
 import { readLog, writeLog, type LogRow } from '../log'
 import { BusyError, RefusedError, currentState, markPushed, push, startRank, startScan, __resetRunnerForTests, type RunnerDeps } from '../runner'
-import { EMPTY_STATE, readState, writeState } from '../state'
+import { EMPTY_STATE, readState, stripDescriptions, writeState } from '../state'
 import type { SourceResult } from '../sources'
-import type { RawScanJob, ScanSource, ScanState } from '../types'
+import type { RawScanJob, ScanJob, ScanSource, ScanState } from '../types'
 
 const NOW = new Date(2026, 11, 7, 12, 0, 0)
 const DESC = 'D'.repeat(300)
@@ -100,6 +100,22 @@ describe('state', () => {
     writeState(s, root)
     expect(readState(root)).toEqual(s)
     expect(fs.readdirSync(path.join(root, 'job-scan'))).toEqual(['state.json'])
+  })
+
+  it('writes compact JSON (no indentation)', () => {
+    writeState({ ...EMPTY_STATE, phase: 'scanned' }, root)
+    const text = fs.readFileSync(path.join(root, 'job-scan', 'state.json'), 'utf8')
+    expect(text).not.toContain('\n')
+    expect(JSON.parse(text).phase).toBe('scanned')
+  })
+
+  it('stripDescriptions drops job descriptions without mutating the state', () => {
+    const job: ScanJob = { key: 'k', title: 't', company: 'c', locations: [], url: 'u', source: 'freehire', sourceId: '1', postedAt: '', fit: 'High', selected: true, preferred: false }
+    const s: ScanState = { ...EMPTY_STATE, jobs: [{ ...job, description: DESC }, { ...job, key: 'k2' }] }
+    const out = stripDescriptions(s)
+    expect(out.jobs.map((j) => 'description' in j)).toEqual([false, false])
+    expect(out.jobs[0]).toEqual(job)
+    expect(s.jobs[0].description).toBe(DESC)
   })
 })
 

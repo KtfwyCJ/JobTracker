@@ -1,7 +1,7 @@
 import { loadProfilePrompt } from '../../../_lib/jobScan/config'
 import { missingMailEnv } from '../../../_lib/jobScan/mail'
 import { currentState, isRunning } from '../../../_lib/jobScan/runner'
-import { EMPTY_STATE } from '../../../_lib/jobScan/state'
+import { EMPTY_STATE, stripDescriptions } from '../../../_lib/jobScan/state'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,7 +14,7 @@ export async function GET() {
     careerGoalsMissing: loadProfilePrompt().careerGoalsMissing,
   })
   try {
-    return Response.json({ ...currentState(), ...extras() }, { headers: NO_STORE })
+    return Response.json({ ...stripDescriptions(currentState()), ...extras() }, { headers: NO_STORE })
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e)
     return Response.json(

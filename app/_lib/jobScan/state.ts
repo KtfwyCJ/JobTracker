@@ -26,6 +26,18 @@ export function writeState(s: ScanState, root: string = process.cwd()): void {
   const file = statePath(root)
   fs.mkdirSync(path.dirname(file), { recursive: true })
   const tmp = `${file}.tmp`
-  fs.writeFileSync(tmp, JSON.stringify(s, null, 2), 'utf8')
+  fs.writeFileSync(tmp, JSON.stringify(s), 'utf8')
   fs.renameSync(tmp, file)
+}
+
+/** The client never shows JDs; drop them from API responses to keep the payload small. */
+export function stripDescriptions<T extends ScanState>(s: T): T {
+  return {
+    ...s,
+    jobs: s.jobs.map((j) => {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { description, ...rest } = j
+      return rest
+    }),
+  }
 }
