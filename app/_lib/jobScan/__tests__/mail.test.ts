@@ -1,0 +1,117 @@
+import { describe, it, expect } from 'vitest'
+import { buildEmail, missingMailEnv } from '../mail'
+import type { Grade, RankResult, ScanJob } from '../types'
+
+function rank(over: Partial<RankResult> = {}): RankResult {
+  return {
+    eligibility: { verdict: 'PASS', quote: '' },
+    language: { verdict: 'PASS', quote: '' },
+    location: { verdict: 'PASS', note: '' },
+    technical: 80,
+    experience: 80,
+    career: 80,
+    strengths: ['Python 经验'],
+    gaps: ['缺少 Kubernetes'],
+    deadline: null,
+    total: 80,
+    grade: 'Good Fit',
+    excluded: false,
+    excludedReason: null,
+    flagged: false,
+    urgent: false,
+    ...over,
+  }
+}
+
+function job(title: string, over: Partial<ScanJob> = {}, r: Partial<RankResult> | null = {}): ScanJob {
+  return {
+    key: title,
+    title,
+    company: 'Acme',
+    locations: ['Berlin'],
+    url: `https://example.com/${encodeURIComponent(title)}`,
+    source: 'linkedin',
+    sourceId: title,
+    postedAt: '2026-12-01',
+    fit: 'High',
+    selected: true,
+    preferred: false,
+    ...(r ? { rank: rank(r) } : {}),
+    ...over,
+  }
+}
+
+const many = (n: number, grade: Grade, total: number) =>
+  Array.from({ length: n }, (_, i) => job(`${grade}-${i}`, {}, { grade, total }))
+
+describe('missingMailEnv', () => {
+  it('lists all three names when empty', () => {
+    expect(missingMailEnv({} as NodeJS.ProcessEnv)).toEqual(['GMAIL_USER', 'GMAIL_APP_PASSWORD', 'JOB_SCAN_MAIL_TO'])
+  })
+  it('returns empty when all set', () => {
+    expect(missingMailEnv({ GMAIL_USER: 'a', GMAIL_APP_PASSWORD: 'b', JOB_SCAN_MAIL_TO: 'c' } as unknown as NodeJS.ProcessEnv)).toEqual([])
+  })
+})
+
+describe('buildEmail', () => {
+  it('subject counts only non-excluded Strong and Good', () => {
+    const jobs = [
+      ...many(3, 'Strong Fit', 90),
+      ...many(5, 'Good Fit', 75),
+      ...many(2, 'Moderate Fit', 60),
+      job('ex', {}, { grade: 'Strong Fit', total: 95, excluded: true, excludedReason: '语言不符' }),
+    ]
+    expect(buildEmail(jobs, '2026-12-07', false).subject).toBe('岗位推送 2026-12-07 · 3 Strong / 5 Good')
+  })
+
+  it('shows zeros', () => {
+    expect(buildEmail([], '2026-12-07', false).subject).toBe('岗位推送 2026-12-07 · 0 Strong / 0 Good')
+  })
+
+  it('orders by sortRanked and shows details', () => {
+    const jobs = [
+      job('Low', {}, { total: 50, grade: 'Weak Fit' }),
+      job('High', { preferred: true }, { total: 92, grade: 'Strong Fit', urgent: true }),
+    ]
+    const { text, html } = buildEmail(jobs, '2026-12-07', false)
+    expect(text.indexOf('High')).toBeLessThan(text.indexOf('Low'))
+    for (const s of ['92', 'Strong Fit', '🔥', '📍', 'Acme', 'Berlin', 'https://example.com/High', 'Python 经验', '缺少 Kubernetes']) {
+      expect(text).toContain(s)
+      expect(html).toContain(s)
+    }
+  })
+
+  it('shows flag marker with quote', () => {
+    const j = job('F', {}, { flagged: true, language: { verdict: 'FLAG', quote: 'fluent German preferred' } })
+    const { text } = buildEmail([j], '2026-12-07', false)
+    expect(text).toContain('⚠ 语言: "fluent German preferred"')
+  })
+
+  it('lists excluded under 已排除 and omits unranked', () => {
+    const jobs = [
+      job('Gone', {}, { excluded: true, excludedReason: '需要德语 C1' }),
+      job('NoRank', {}, null),
+      job('Err', { rankError: 'boom' }, { total: 99 }),
+    ]
+    const { text } = buildEmail(jobs, '2026-12-07', false)
+    expect(text).toContain('已排除')
+    expect(text).toContain('Gone · Acme — 需要德语 C1')
+    expect(text).not.toContain('NoRank')
+    expect(text).not.toContain('Err')
+  })
+
+  it('adds career goals warning only when missing', () => {
+    const w = '职业目标未填写，职业方向分数参考性低'
+    expect(buildEmail([], 'd', true).text).toContain(w)
+    expect(buildEmail([], 'd', true).html).toContain(w)
+    expect(buildEmail([], 'd', false).text).not.toContain(w)
+  })
+
+  it('escapes html', () => {
+    const j = job('<script>alert(1)</script>', { url: 'https://x.com/?a=1&b="2"' }, {})
+    const { html } = buildEmail([j], 'd', false)
+    expect(html).not.toContain('<script>')
+    expect(html).toContain('&lt;script&gt;')
+    expect(html).toContain('href="https://x.com/?a=1&amp;b=&quot;2&quot;"')
+  })
+})
