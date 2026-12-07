@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { formatScanTime, sourceLabel, groupJobs, pushStatusText, locationText, rankMarkers } from '../../../_components/explore/jobScanView'
+import {
+  formatScanTime, sourceLabel, groupJobs, pushStatusText, locationText, rankMarkers,
+  formatPosted, sourceBadge, rankAllNeedsConfirm, interruptedNotice, showPushConfirm, SCAN_WINDOWS,
+} from '../../../_components/explore/jobScanView'
 import type { ScanJob } from '../types'
 
 const job = (over: Partial<ScanJob>): ScanJob => ({
@@ -54,5 +57,52 @@ describe('jobScanView', () => {
     const r = base as unknown as NonNullable<ScanJob['rank']>
     expect(rankMarkers(job({ rank: r, preferred: true }))).toEqual(['📍'])
     expect(rankMarkers(job({ rank: r, preferred: false }))).toEqual([])
+  })
+
+  it('formatPosted: 今天 / N天前 / MM-DD / 日期未知', () => {
+    const now = new Date(2026, 11, 7, 9, 0)
+    expect(formatPosted(new Date(2026, 11, 7, 0, 5).toISOString(), now)).toBe('今天')
+    expect(formatPosted(new Date(2026, 11, 7, 23, 0).toISOString(), now)).toBe('今天')
+    expect(formatPosted(new Date(2026, 11, 6, 23, 59).toISOString(), now)).toBe('1天前')
+    expect(formatPosted(new Date(2026, 10, 30, 12, 0).toISOString(), now)).toBe('7天前')
+    expect(formatPosted(new Date(2026, 10, 29, 12, 0).toISOString(), now)).toBe('11-29')
+    expect(formatPosted(new Date(2025, 0, 3).toISOString(), now)).toBe('01-03')
+    expect(formatPosted('', now)).toBe('日期未知')
+    expect(formatPosted('garbage', now)).toBe('日期未知')
+  })
+
+  it('sourceBadge warns on an ok source that returned 0', () => {
+    expect(sourceBadge({ source: 'linkedin', status: 'ok', count: 12 })).toEqual({ text: 'LinkedIn 12 ✓', tone: 'ok', title: undefined })
+    expect(sourceBadge({ source: 'freehire', status: 'ok', count: 0 })).toEqual({ text: 'freehire 0 ⚠', tone: 'warn', title: '该来源返回 0 条' })
+    expect(sourceBadge({ source: 'linkedin', status: 'blocked', count: 5, error: '部分请求被限流' })).toEqual({ text: 'LinkedIn 5 blocked', tone: 'warn', title: '部分请求被限流' })
+    expect(sourceBadge({ source: 'arbeitnow', status: 'blocked', count: 0, error: 'HTTP 429' })).toEqual({ text: 'Arbeitnow blocked', tone: 'warn', title: 'HTTP 429' })
+    expect(sourceBadge({ source: 'arbeitsagentur', status: 'error', count: 0, error: 'boom' })).toEqual({ text: 'BA error', tone: 'error', title: 'boom' })
+  })
+
+  it('Rank 全部 asks for confirmation above 30 calls', () => {
+    expect(rankAllNeedsConfirm(30)).toBe(false)
+    expect(rankAllNeedsConfirm(31)).toBe(true)
+  })
+
+  it('interruptedNotice depends on which phase died', () => {
+    expect(interruptedNotice('ranking')).toEqual({ message: '上次排序被中断', action: 'resume' })
+    expect(interruptedNotice('scanning')).toEqual({ message: '上次扫描被中断，请重新扫描', action: null })
+    expect(interruptedNotice('pushing')).toEqual({ message: '上次推送结果未知，请检查邮箱', action: 'markPushed' })
+    expect(interruptedNotice(undefined)).toEqual({ message: '上次任务被中断', action: null })
+  })
+
+  it('push confirm only when ranked with something to push', () => {
+    expect(showPushConfirm('ranked', 3)).toBe(true)
+    expect(showPushConfirm('ranked', 0)).toBe(false)
+    expect(showPushConfirm('pushed', 3)).toBe(false)
+  })
+
+  it('scan windows', () => {
+    expect(SCAN_WINDOWS).toEqual([
+      { days: 1, label: '24小时' },
+      { days: 3, label: '3天' },
+      { days: 7, label: '7天' },
+      { days: 14, label: '14天' },
+    ])
   })
 })

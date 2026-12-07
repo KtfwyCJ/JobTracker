@@ -2,7 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Fit, Phase, ScanJob, ScanState } from '../../_lib/jobScan/types'
-import { formatScanTime, groupJobs, locationText, pushStatusText, sourceLabel, rankMarkers } from './jobScanView'
+import {
+  SCAN_WINDOWS,
+  formatPosted,
+  formatScanTime,
+  groupJobs,
+  interruptedNotice,
+  locationText,
+  pushStatusText,
+  rankAllNeedsConfirm,
+  rankMarkers,
+  showPushConfirm,
+  sourceBadge,
+  sourceLabel,
+} from './jobScanView'
 
 type PanelState = ScanState & { running: boolean; mailMissing: string[]; careerGoalsMissing: boolean }
 
@@ -22,6 +35,11 @@ const GRADE_STYLE: Record<string, string> = {
   'Poor Fit': 'bg-red-100 text-red-700',
 }
 const MARKER_TITLE: Record<string, string> = { '⚠': '有待核实项', '🔥': '临近截止', '📍': '首选地点' }
+const BADGE_TONE = {
+  ok: 'bg-zinc-100 text-zinc-600',
+  warn: 'bg-amber-100 text-amber-700',
+  error: 'bg-red-100 text-red-700',
+}
 const BTN = 'rounded-lg px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40'
 const BTN_PRIMARY = `${BTN} bg-zinc-900 text-white hover:bg-zinc-700`
 const BTN_GHOST = `${BTN} border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50`
@@ -36,7 +54,9 @@ export default function JobScanPanel() {
   const [confirmScan, setConfirmScan] = useState(false)
   const [confirmPush, setConfirmPush] = useState(false)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<{ text: string; warn: boolean } | null>(null)
+  const [confirmRankAll, setConfirmRankAll] = useState(false)
+  const [days, setDays] = useState<number | null>(null)
 
   const batchRef = useRef<string | null | undefined>(undefined)
   const phaseRef = useRef<Phase | null>(null)
@@ -50,7 +70,10 @@ export default function JobScanPanel() {
         setTicked(new Set(next.jobs.filter((j) => j.selected && !j.rank).map((j) => j.key)))
         setConfirmScan(false)
         setConfirmPush(false)
+        setConfirmRankAll(false)
       }
+      // The window selector starts from the last scan's window (persisted in state).
+      setDays((d) => d ?? next.scanDays ?? 14)
       if (phaseRef.current === 'ranking' && next.phase === 'ranked') setConfirmPush(true)
       phaseRef.current = next.phase
       setState(next)
@@ -105,11 +128,23 @@ export default function JobScanPanel() {
   const disabled = busy || running
   const mailMissing = state?.mailMissing ?? []
   const pushable = groups.ranked.length
+  const unrankedCount = jobs.filter((j) => !j.rank).length
+  const interrupted = interruptedNotice(state?.interruptedFrom)
+  const now = new Date()
 
   function startScan() {
     setConfirmScan(false)
     setConfirmPush(false)
-    void post('/api/job-scan/scan')
+    setConfirmRankAll(false)
+    void post('/api/job-scan/scan', { days: days ?? 14 })
+  }
+  function onRankAllClick() {
+    if (rankAllNeedsConfirm(unrankedCount)) setConfirmRankAll(true)
+    else rankAll()
+  }
+  function rankAll() {
+    setConfirmRankAll(false)
+    void post('/api/job-scan/rank', { all: true })
   }
   function onScanClick() {
     if (phase === 'ranked') setConfirmScan(true)
@@ -157,7 +192,14 @@ export default function JobScanPanel() {
   async function push() {
     setConfirmPush(false)
     const json = await post('/api/job-scan/push')
-    if (json) setNotice(`已发送 ${String(json.sent ?? '')} 条`)
+    if (!json) return
+    // A warning = the mail went out but recording it failed: still a send, never a failure.
+    if (typeof json.warning === 'string') setNotice({ text: json.warning, warn: true })
+    else setNotice({ text: `已发送 ${String(json.sent ?? '')} 条`, warn: false })
+  }
+  async function markPushed() {
+    const json = await post('/api/job-scan/mark-pushed')
+    if (json) setNotice({ text: `已标记 ${String(json.marked ?? '')} 条为已推送`, warn: false })
   }
 
   const errorText = actionError ?? state?.error ?? null
@@ -176,6 +218,17 @@ export default function JobScanPanel() {
         <button onClick={onScanClick} disabled={disabled} className={BTN_PRIMARY}>
           扫描岗位
         </button>
+        <select
+          value={days ?? 14}
+          onChange={(e) => setDays(Number(e.target.value))}
+          disabled={disabled}
+          aria-label="扫描时间范围"
+          className="rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-sm text-zinc-700 disabled:opacity-40"
+        >
+          {SCAN_WINDOWS.map((w) => (
+            <option key={w.days} value={w.days}>{w.label}</option>
+          ))}
+        </select>
         <span className="text-sm text-zinc-600">
           {state?.scannedAt
             ? `上次扫描 ${formatScanTime(state.scannedAt)} · 新岗位 ${jobs.length}`
@@ -185,17 +238,14 @@ export default function JobScanPanel() {
           {pushStatusText(state?.pushedAt ?? null)}
         </span>
         <div className="flex flex-wrap gap-1.5">
-          {(state?.sources ?? []).map((s) => (
-            <span
-              key={s.source}
-              title={s.error}
-              className={`rounded-full px-2 py-0.5 text-xs ${
-                s.status === 'ok' ? 'bg-zinc-100 text-zinc-600' : s.status === 'blocked' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'
-              }`}
-            >
-              {sourceLabel(s.source)} {s.status === 'ok' ? `${s.count} ✓` : s.status}
-            </span>
-          ))}
+          {(state?.sources ?? []).map((s) => {
+            const b = sourceBadge(s)
+            return (
+              <span key={s.source} title={b.title} className={`rounded-full px-2 py-0.5 text-xs ${BADGE_TONE[b.tone]}`}>
+                {b.text}
+              </span>
+            )
+          })}
         </div>
         {running && state?.progress && (
           <span className="text-sm text-blue-600">
@@ -203,7 +253,7 @@ export default function JobScanPanel() {
           </span>
         )}
         {errorText && <span className="text-sm text-red-600">{errorText}</span>}
-        {notice && <span className="text-sm text-green-700">{notice}</span>}
+        {notice && <span className={`text-sm ${notice.warn ? 'text-amber-700' : 'text-green-700'}`}>{notice.text}</span>}
       </div>
 
       {open && (
@@ -224,12 +274,25 @@ export default function JobScanPanel() {
 
           {phase === 'interrupted' && (
             <div className="flex items-center gap-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
-              <span>上次任务被中断</span>
-              <button onClick={resumeRank} disabled={disabled} className={BTN_PRIMARY}>继续 Rank</button>
+              <span>{interrupted.message}</span>
+              {interrupted.action === 'resume' && (
+                <button onClick={resumeRank} disabled={disabled} className={BTN_PRIMARY}>继续 Rank</button>
+              )}
+              {interrupted.action === 'markPushed' && (
+                <button onClick={() => void markPushed()} disabled={disabled} className={BTN_PRIMARY}>标记为已推送</button>
+              )}
             </div>
           )}
 
-          {confirmPush && phase === 'ranked' && (
+          {confirmRankAll && (
+            <div className="flex items-center gap-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              <span>将调用 Claude {unrankedCount} 次，确定？</span>
+              <button onClick={rankAll} disabled={disabled} className={BTN_PRIMARY}>确定</button>
+              <button onClick={() => setConfirmRankAll(false)} className={BTN_GHOST}>取消</button>
+            </div>
+          )}
+
+          {confirmPush && showPushConfirm(phase, pushable) && (
             <div className="flex items-center gap-3 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800">
               <span>推送这 {pushable} 条到邮箱？</span>
               <button onClick={push} disabled={disabled || mailMissing.length > 0} className={BTN_PRIMARY}>推送</button>
@@ -264,18 +327,14 @@ export default function JobScanPanel() {
                   >
                     Rank 已选 ({tickedKeys.length})
                   </button>
-                  <button
-                    onClick={() => void post('/api/job-scan/rank', { all: true })}
-                    disabled={disabled || jobs.length === 0}
-                    className={BTN_GHOST}
-                  >
-                    Rank 全部 ({jobs.length})
+                  <button onClick={onRankAllClick} disabled={disabled || unrankedCount === 0} className={BTN_GHOST}>
+                    Rank 全部 ({unrankedCount})
                   </button>
                 </div>
               </div>
               <ul className="divide-y divide-zinc-100 rounded-lg border border-zinc-200">
                 {visible.map((j) => (
-                  <ScanRow key={j.key} job={j} checked={ticked.has(j.key)} onToggle={() => toggleTick(j.key)} />
+                  <ScanRow key={j.key} job={j} now={now} checked={ticked.has(j.key)} onToggle={() => toggleTick(j.key)} />
                 ))}
                 {visible.length === 0 && <li className="px-3 py-3 text-sm text-zinc-400">当前筛选下没有岗位</li>}
               </ul>
@@ -286,7 +345,7 @@ export default function JobScanPanel() {
             <section>
               <div className="mb-2 flex items-center gap-3">
                 <h3 className="text-sm font-semibold text-zinc-700">已排序 ({groups.ranked.length})</h3>
-                {(phase === 'ranked' || phase === 'pushed') && (
+                {phase === 'ranked' && (
                   <button
                     onClick={() => void push()}
                     disabled={disabled || mailMissing.length > 0 || pushable === 0}
@@ -295,13 +354,14 @@ export default function JobScanPanel() {
                     推送到邮箱
                   </button>
                 )}
+                {phase === 'pushed' && <span className="text-sm text-green-700">已推送 ✓</span>}
                 {mailMissing.length > 0 && (
                   <span className="text-xs text-amber-700">缺少邮件配置: {mailMissing.join(', ')}</span>
                 )}
               </div>
               <ul className="divide-y divide-zinc-100 rounded-lg border border-zinc-200">
                 {groups.ranked.map((j) => (
-                  <RankedRow key={j.key} job={j} open={expanded.has(j.key)} onToggle={() => toggleExpanded(j.key)} />
+                  <RankedRow key={j.key} job={j} now={now} open={expanded.has(j.key)} onToggle={() => toggleExpanded(j.key)} />
                 ))}
                 {groups.errored.map((j) => (
                   <li key={j.key} className="px-3 py-2 text-sm">
@@ -331,7 +391,15 @@ export default function JobScanPanel() {
   )
 }
 
-function ScanRow({ job, checked, onToggle }: { job: ScanJob; checked: boolean; onToggle: () => void }) {
+function PostedAt({ iso, now }: { iso: string; now: Date }) {
+  return (
+    <span className="shrink-0 text-xs text-zinc-400" title={iso ? `上架 ${iso.slice(0, 10)}` : undefined}>
+      {formatPosted(iso, now)}
+    </span>
+  )
+}
+
+function ScanRow({ job, now, checked, onToggle }: { job: ScanJob; now: Date; checked: boolean; onToggle: () => void }) {
   return (
     <li className="flex items-center gap-3 px-3 py-2 text-sm">
       <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`选择 ${job.title}`} />
@@ -339,13 +407,14 @@ function ScanRow({ job, checked, onToggle }: { job: ScanJob; checked: boolean; o
       <span className="min-w-0 flex-1 truncate text-zinc-900" title={job.title}>{job.title}</span>
       <span className="truncate text-zinc-600">{job.company}</span>
       <span className="truncate text-xs text-zinc-400" title={job.locations.join(' / ')}>{locationText(job.locations)}</span>
+      <PostedAt iso={job.postedAt} now={now} />
       <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-500">{sourceLabel(job.source)}</span>
       <a href={job.url} target="_blank" rel="noreferrer" className="text-zinc-400 hover:text-zinc-900" aria-label="打开链接">↗</a>
     </li>
   )
 }
 
-function RankedRow({ job, open, onToggle }: { job: ScanJob; open: boolean; onToggle: () => void }) {
+function RankedRow({ job, now, open, onToggle }: { job: ScanJob; now: Date; open: boolean; onToggle: () => void }) {
   const r = job.rank!
   return (
     <li className="px-3 py-2 text-sm">
@@ -356,6 +425,7 @@ function RankedRow({ job, open, onToggle }: { job: ScanJob; open: boolean; onTog
         <button onClick={onToggle} className="min-w-0 flex-1 truncate text-left text-zinc-900 hover:underline" aria-expanded={open}>
           {job.title} · {job.company}
         </button>
+        <PostedAt iso={job.postedAt} now={now} />
         <a href={job.url} target="_blank" rel="noreferrer" className="text-zinc-400 hover:text-zinc-900" aria-label="打开链接">↗</a>
       </div>
       {open && (
