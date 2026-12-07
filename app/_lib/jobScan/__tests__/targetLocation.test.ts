@@ -18,6 +18,9 @@ describe('isTargetLocation', () => {
     'Esch-sur-Alzette, LU',
     'Bernau',
     'Linz am Rhein',
+    'Frankfurt am Main (Remote)',
+    'Ludwigshafen am Rhein (Remote)',
+    'Freiburg im Breisgau, Remote',
     'Fürth',
   ])('accepts %s', (loc) => {
     expect(isTargetLocation(loc)).toBe(true)

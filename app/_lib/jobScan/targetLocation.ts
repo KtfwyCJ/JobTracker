@@ -24,6 +24,8 @@ const OTHER_CODES = /(?<![\p{L}\p{N}])(?:UK|GB|USA|US|CH|AT|NL|FR|PL|ES|IE)(?![\
 // UK cities missing from the shared hints.
 const EXTRA_FOREIGN_CITIES = ['oxford', 'cambridge', 'edinburgh', 'bristol', 'leeds', 'birmingham', 'glasgow', 'belfast']
 
+const LOCATIVE_TOWN = /(?<![\p{L}\p{N}])(?!remote)\p{L}+\s+(?:am|im|an der|ob der)\s+\p{L}+/iu
+
 // Multi-country regions name no target country.
 const REGIONS = ['europe', 'european union', 'eu', 'worldwide', 'anywhere']
 const FOREIGN_CITIES = [
@@ -57,7 +59,10 @@ export function isTargetLocation(location: string): boolean {
 
   if (TARGET_NAMES.some((c) => hasWord(loc, c)) || TARGET_CODES.test(loc)) return true
   if (LUXEMBOURG_PLACES.some((c) => hasWord(loc, c))) return true
-  if (COUNTRY_CITIES.germany.some((c) => namesPlace(loc, c))) return true
+  if (COUNTRY_CITIES.germany.some((c) => hasWord(loc, c))) return true
+
+  // German locative town names not in the city list ("Ludwigshafen am Rhein (Remote)").
+  if (LOCATIVE_TOWN.test(loc)) return true
 
   // "Remote" (or "Remote, US") without a target country is not a target location.
   if (/remote/i.test(loc)) return false
