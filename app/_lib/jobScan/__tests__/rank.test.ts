@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { weightedTotal, gradeFor, finalizeRank, sortRanked, rankJob } from '../rank'
+import { weightedTotal, gradeFor, finalizeRank, sortRanked, rankJob, RANK_SCHEMA } from '../rank'
 import { LlmError, type CallModel } from '../../resume/llm'
 import type { RankResult, ScanJob } from '../types'
 
@@ -136,5 +136,21 @@ describe('rankJob', () => {
     expect(seen!.user).toContain('Munich')
     expect(seen!.user).toContain('J'.repeat(12000))
     expect(seen!.user).not.toContain('J'.repeat(12001))
+  })
+})
+
+describe('RANK_SCHEMA', () => {
+  it('avoids constraint keywords unsupported by structured output', () => {
+    const banned = ['minimum', 'maximum', 'minItems', 'maxItems', 'minLength', 'maxLength', 'pattern']
+    const walk = (n: unknown, path: string) => {
+      if (Array.isArray(n)) return n.forEach((v, i) => walk(v, `${path}[${i}]`))
+      if (n && typeof n === 'object') {
+        for (const [k, v] of Object.entries(n)) {
+          if (k !== 'properties') expect(banned, `${path}.${k}`).not.toContain(k)
+          walk(v, `${path}.${k}`)
+        }
+      }
+    }
+    walk(RANK_SCHEMA, 'schema')
   })
 })

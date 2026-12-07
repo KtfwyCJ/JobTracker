@@ -8,10 +8,10 @@ const DAY_MS = 86400000
 const GATE = ['PASS', 'FLAG', 'FAIL']
 const ELIGIBILITY = ['PASS', 'FAIL', 'UNVERIFIED']
 
-const score = { type: 'number', minimum: 0, maximum: 100 }
-const list = { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string' } }
+const score = { type: 'number', description: 'Integer 0-100' }
+const list = { type: 'array', description: '1-3 items', items: { type: 'string' } }
 
-const RANK_SCHEMA = {
+export const RANK_SCHEMA = {
   type: 'object',
   additionalProperties: false,
   required: ['eligibility', 'language', 'location', 'technical', 'experience', 'career', 'strengths', 'gaps', 'deadline'],
