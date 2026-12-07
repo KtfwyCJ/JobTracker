@@ -10,7 +10,7 @@ import { SOURCES, type Fetch, type SourceResult } from './sources'
 import { errMessage } from './sources/shared'
 import { EMPTY_STATE, readState, writeState } from './state'
 import { isTargetLocation } from './targetLocation'
-import { triageTitles } from './triage'
+import { TRIAGE_BATCH_SIZE, triageTitles } from './triage'
 import type { Fit, Phase, RunningPhase, ScanJob, ScanSource, ScanState } from './types'
 
 export interface RunnerDeps {
@@ -153,12 +153,17 @@ export function startScan(opts: { days?: number } = {}, deps: Partial<RunnerDeps
       const seen = loggedKeys(log)
       const fresh = mergeDuplicates(raw).filter((j) => !seen.has(j.key))
 
-      state.progress = { done: 0, total: fresh.length, label: '初筛 title…' }
+      const triageLabel = '初筛 title…'
+      state.progress = { done: 0, total: Math.ceil(fresh.length / TRIAGE_BATCH_SIZE), label: triageLabel }
       save()
       const fits = await triageTitles(
         fresh.map(({ key, title, company }) => ({ key, title, company })),
         loadProfilePrompt(d.root).text,
         d.call,
+        (done, total) => {
+          state.progress = { done, total, label: triageLabel }
+          save()
+        },
       )
       const jobs: ScanJob[] = fresh
         .map((j) => {

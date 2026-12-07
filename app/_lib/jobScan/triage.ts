@@ -1,7 +1,7 @@
 import { anthropicCall, type CallModel } from '../resume/llm'
 import type { Fit } from './types'
 
-const BATCH_SIZE = 100
+export const TRIAGE_BATCH_SIZE = 100
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
 const FITS = ['High', 'Medium', 'Low']
 
@@ -56,11 +56,13 @@ export async function triageTitles(
   items: { key: string; title: string; company: string }[],
   profile: string,
   call: CallModel = anthropicCall,
+  onBatch?: (done: number, total: number) => void,
 ): Promise<Map<string, Fit>> {
   const out = new Map<string, Fit>()
   const system = systemPrompt(profile)
-  for (let i = 0; i < items.length; i += BATCH_SIZE) {
-    const batch = items.slice(i, i + BATCH_SIZE)
+  const total = Math.ceil(items.length / TRIAGE_BATCH_SIZE)
+  for (let i = 0; i < items.length; i += TRIAGE_BATCH_SIZE) {
+    const batch = items.slice(i, i + TRIAGE_BATCH_SIZE)
     const user = batch.map((it, j) => `${j + 1}. ${oneLine(it.title)} — ${oneLine(it.company)}`).join('\n')
     let fits: Fit[]
     try {
@@ -69,6 +71,7 @@ export async function triageTitles(
       fits = Array(batch.length).fill('?')
     }
     batch.forEach((it, j) => out.set(it.key, fits[j]))
+    onBatch?.(i / TRIAGE_BATCH_SIZE + 1, total)
   }
   return out
 }

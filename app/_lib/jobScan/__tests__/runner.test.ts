@@ -116,6 +116,23 @@ describe('startScan', () => {
     expect(log.filter((r) => r.title.startsWith('Software Engineer'))).toHaveLength(1)
   })
 
+  it('saves triage progress in batches while classifying titles', async () => {
+    const snapshots: Array<ScanState['progress']> = []
+    const base = fakeCall().call
+    const call: CallModel = async (args) => {
+      if (args.effort === 'low') snapshots.push(readState(root).progress)
+      return base(args)
+    }
+    const many = Array.from({ length: 230 }, (_, i) => raw({ title: `Software Engineer ${i}`, company: `Co${i}` }))
+    await startScan({}, deps({ call, sources: { freehire: ok('freehire', many) } }))
+    expect(snapshots).toEqual([
+      { done: 0, total: 3, label: '初筛 title…' },
+      { done: 1, total: 3, label: '初筛 title…' },
+      { done: 2, total: 3, label: '初筛 title…' },
+    ])
+    expect(readState(root).jobs).toHaveLength(230)
+  })
+
   it('keeps other sources when one fails', async () => {
     await startScan({}, deps({
       sources: {

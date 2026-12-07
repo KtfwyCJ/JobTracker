@@ -23,6 +23,21 @@ describe('triageTitles', () => {
     expect(out.get('k229')).toBe('High')
   })
 
+  it('reports onBatch(done, total) after each sequential batch, including failed ones', async () => {
+    const seen: Array<[number, number]> = []
+    let inFlight = 0
+    const call: CallModel = async args => {
+      inFlight++
+      expect(inFlight).toBe(1)
+      await new Promise(r => setTimeout(r, 1))
+      inFlight--
+      if (seen.length === 1) throw new Error('boom')
+      return allHigh(args)
+    }
+    await triageTitles(mk(230), 'PROFILE', call, (done, total) => seen.push([done, total]))
+    expect(seen).toEqual([[1, 3], [2, 3], [3, 3]])
+  })
+
   it('maps missing, invalid, duplicate and out-of-range entries', async () => {
     const call: CallModel = async () => ({
       results: [
