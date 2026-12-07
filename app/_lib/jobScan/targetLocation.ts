@@ -18,10 +18,17 @@ const LUXEMBOURG_PLACES = ['luxembourg city', 'esch-sur-alzette', 'differdange',
 const OTHER_COUNTRY_NAMES = Object.entries(COUNTRY_SYNONYMS)
   .filter(([syn, canon]) => canon !== 'germany' && syn.length > 2)
   .map(([syn]) => syn)
+// Upper-case codes of other countries used bare ("UK", "Linnworks-UK"). Not CA/IN etc.,
+// which are as often US states or plain words.
+const OTHER_CODES = /(?<![\p{L}\p{N}])(?:UK|GB|USA|US|CH|AT|NL|FR|PL|ES|IE)(?![\p{L}\p{N}])/u
+// UK cities missing from the shared hints.
+const EXTRA_FOREIGN_CITIES = ['oxford', 'cambridge', 'edinburgh', 'bristol', 'leeds', 'birmingham', 'glasgow', 'belfast']
+
 // Multi-country regions name no target country.
 const REGIONS = ['europe', 'european union', 'eu', 'worldwide', 'anywhere']
 const FOREIGN_CITIES = [
   ...FOREIGN_CITY_HINTS,
+  ...EXTRA_FOREIGN_CITIES,
   ...Object.entries(COUNTRY_CITIES).filter(([c]) => c !== 'germany').flatMap(([, cities]) => cities),
 ]
 
@@ -46,6 +53,7 @@ export function isTargetLocation(location: string): boolean {
   if (OTHER_COUNTRY_NAMES.some((c) => namesPlace(loc, c))) return false
   if (FOREIGN_CITIES.some((c) => namesPlace(loc, c))) return false
   if (REGIONS.some((r) => hasWord(loc, r))) return false
+  if (OTHER_CODES.test(loc)) return false
 
   if (TARGET_NAMES.some((c) => hasWord(loc, c)) || TARGET_CODES.test(loc)) return true
   if (LUXEMBOURG_PLACES.some((c) => hasWord(loc, c))) return true

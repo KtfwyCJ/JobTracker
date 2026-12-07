@@ -41,6 +41,11 @@ describe('isTargetLocation', () => {
     'Amsterdam',
     'European Union',
     'Europe',
+    // seen in a live 24h scan
+    'UK',
+    'Linnworks-UK',
+    'Oxford',
+    'Remote - US',
   ])('rejects %s', (loc) => {
     expect(isTargetLocation(loc)).toBe(false)
   })
