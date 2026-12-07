@@ -209,6 +209,6 @@ describe('scan window (cfg.days)', () => {
 
 describe('SOURCES', () => {
   it('has all registered sources', () => {
-    expect(Object.keys(SOURCES).sort()).toEqual(['arbeitnow', 'arbeitsagentur', 'directory', 'freehire', 'linkedin'])
+    expect(Object.keys(SOURCES).sort()).toEqual(['arbeitnow', 'arbeitsagentur', 'directory', 'freehire', 'germantechjobs', 'linkedin', 'workable'])
   })
 })
