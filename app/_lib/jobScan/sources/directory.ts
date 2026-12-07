@@ -17,7 +17,8 @@ interface DirectoryDeps {
 const CONCURRENCY = 4
 
 /** Reads the ATS feeds of directory companies whose ATS is already cached (no detection, no network lookup). */
-export async function searchDirectory(cfg: ScanConfig, _f: Fetch = fetch, deps: DirectoryDeps = {}): Promise<SourceResult> {
+// The fetch param only keeps the SOURCES signature; ATS providers do their own requests.
+export async function searchDirectory(cfg: ScanConfig, _f?: Fetch, deps: DirectoryDeps = {}): Promise<SourceResult> {
   const entries = deps.entries ?? COMPANY_DIRECTORY
   const mappingFor = deps.mappingFor ?? ((e: CompanyDirectoryEntry) => cachedCompanyAts(e.company))
   const fetchAts = deps.fetchAts ?? fetchAtsJobs
@@ -25,17 +26,18 @@ export async function searchDirectory(cfg: ScanConfig, _f: Fetch = fetch, deps: 
   const limit = pLimit(CONCURRENCY)
 
   const jobs: RawScanJob[] = []
-  let okCount = 0
+  let mapped = 0
+  let failed = 0
   let lastError = ''
 
   await Promise.all(
     entries.map((entry) => {
       const mapping = mappingFor(entry)
       if (!mapping) return Promise.resolve()
+      mapped++
       return limit(async () => {
         try {
-          const postings: JobPosting[] = await fetchAts(mapping, entry.company)
-          okCount++
+          const postings: JobPosting[] = await fetchAts(mapping, entry.company, { strict: true })
           for (const p of postings) {
             if (p.postedAt) {
               const t = new Date(p.postedAt).getTime()
@@ -53,11 +55,15 @@ export async function searchDirectory(cfg: ScanConfig, _f: Fetch = fetch, deps: 
             })
           }
         } catch (e) {
+          failed++
           lastError = `${entry.company}: ${errMessage(e)}`
         }
       })
     })
   )
 
-  return summarize('directory', jobs, okCount, false, lastError)
+  if (mapped === 0) return summarize('directory', jobs, 0, false, 'no companies with a cached ATS mapping')
+  const error = failed > 0 ? `${failed}/${mapped} companies failed (last: ${lastError})` : ''
+  const result = summarize('directory', jobs, mapped - failed, false, error)
+  return error ? { ...result, status: { ...result.status, error } } : result
 }

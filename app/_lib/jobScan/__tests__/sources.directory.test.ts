@@ -28,31 +28,71 @@ describe('searchDirectory', () => {
       },
     })
     expect(fetched.sort()).toEqual(['Beta', 'Gamma'])
-    expect(r.status).toEqual({ source: 'directory', status: 'ok', count: 2 })
+    expect(r.status).toMatchObject({ source: 'directory', status: 'ok', count: 2, error: expect.stringMatching(/^1\/2 companies failed/) })
     expect(r.jobs.map((j) => j.sourceId).sort()).toEqual(['1', '3'])
     expect(r.jobs[0]).toMatchObject({ source: 'directory', company: 'Gamma', url: expect.any(String) })
   })
 
-  it('reports error when every company fails', async () => {
+  it('reports error with N/M summary when every mapped company fails', async () => {
     const r = await searchDirectory(cfg, noFetch, {
-      entries: [entry('A'), entry('B')],
-      mappingFor: () => mapping,
+      entries: [entry('A'), entry('B'), entry('C')],
+      mappingFor: (e) => (e.company === 'C' ? null : mapping),
       fetchAts: async () => {
         throw new Error('down')
       },
     })
     expect(r.jobs).toEqual([])
     expect(r.status.status).toBe('error')
+    expect(r.status.error).toMatch(/^2\/2 companies failed/)
+    expect(r.status.error).toContain('down')
   })
 
-  it('never calls fetch with the default cache-only lookup path', async () => {
+  it('stays ok but reports N/M failed when only some companies fail', async () => {
+    const r = await searchDirectory(cfg, noFetch, {
+      entries: [entry('A'), entry('B'), entry('C')],
+      mappingFor: () => mapping,
+      fetchAts: async (_m, name) => {
+        if (name === 'A') throw new Error('HTTP 503')
+        return [posting(name)]
+      },
+    })
+    expect(r.status.status).toBe('ok')
+    expect(r.status.count).toBe(2)
+    expect(r.status.error).toMatch(/^1\/3 companies failed/)
+  })
+
+  it('fetches ATS feeds in strict mode so failures are visible', async () => {
+    const opts: unknown[] = []
+    await searchDirectory(cfg, noFetch, {
+      entries: [entry('A')],
+      mappingFor: () => mapping,
+      fetchAts: async (_m, _n, o) => {
+        opts.push(o)
+        return []
+      },
+    })
+    expect(opts).toEqual([{ strict: true }])
+  })
+
+  it('skips companies without a mapping and never touches the passed-in fetch', async () => {
     let calls = 0
     const f = (async () => {
       calls++
       throw new Error('no')
     }) as unknown as typeof fetch
-    await searchDirectory(cfg, f, { entries: [entry('A')], mappingFor: () => null })
+    let atsCalls = 0
+    const r = await searchDirectory(cfg, f, {
+      entries: [entry('A')],
+      mappingFor: () => null,
+      fetchAts: async () => {
+        atsCalls++
+        return []
+      },
+    })
     expect(calls).toBe(0)
+    expect(atsCalls).toBe(0)
+    expect(r.status.status).toBe('error')
+    expect(r.status.error).toBe('no companies with a cached ATS mapping')
   })
 
   it('is registered in SOURCES', () => {
