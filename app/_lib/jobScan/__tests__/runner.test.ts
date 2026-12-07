@@ -330,14 +330,14 @@ describe('push', () => {
 })
 
 describe('guards against double pushes', () => {
-  const MAIL = { subject: '', html: '', text: '' }
+  type Mail = { subject: string; html: string; text: string }
   async function rankedBatch(titles = ['Software Engineer', 'AI Engineer']) {
     await scanned(titles)
     await startRank('all', deps())
   }
   function spySend() {
-    const mails: typeof MAIL[] = []
-    return { mails, send: async (m: typeof MAIL) => { mails.push(m) } }
+    const mails: Mail[] = []
+    return { mails, send: async (m: Mail) => { mails.push(m) } }
   }
 
   it('push refuses when the batch already has pushedAt', async () => {
@@ -461,8 +461,8 @@ describe('guards against double pushes', () => {
 
   it('a bookkeeping failure after a successful send resolves with a warning', async () => {
     await rankedBatch()
-    const mails: typeof MAIL[] = []
-    const send = async (m: typeof MAIL) => {
+    const mails: Mail[] = []
+    const send = async (m: Mail) => {
       mails.push(m)
       // make the next state write fail (its temp path is now a directory)
       fs.mkdirSync(path.join(root, 'job-scan', 'state.json.tmp'))
