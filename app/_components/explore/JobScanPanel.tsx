@@ -22,7 +22,22 @@ import {
   displayReason,
 } from './jobScanView'
 
-type PanelState = ScanState & { running: boolean; mailMissing: string[]; careerGoalsMissing: boolean; pushableCount: number }
+type UsageView = {
+  month: string
+  triage: { calls: number; cost: number }
+  rank: { calls: number; cost: number; avg: number }
+  total: number
+  cacheHitRate: number
+}
+type PanelState = ScanState & {
+  running: boolean
+  mailMissing: string[]
+  careerGoalsMissing: boolean
+  pushableCount: number
+  usage?: UsageView
+}
+
+const money = (n: number) => `$${n.toFixed(2)}`
 
 const FITS: Fit[] = ['High', 'Medium', 'Low', '?']
 const DEFAULT_FITS: Fit[] = ['High', 'Medium']
@@ -285,6 +300,15 @@ export default function JobScanPanel() {
         <span className={`text-sm ${state?.pushedAt ? 'text-green-700' : 'text-zinc-400'}`}>
           {pushStatusText(state?.pushedAt ?? null)}
         </span>
+        {state?.usage && (
+          <span
+            className="text-xs text-zinc-500"
+            title={`Claude API, ${state.usage.month}: triage ${state.usage.triage.calls} calls (${money(state.usage.triage.cost)}), rank ${state.usage.rank.calls} jobs (${money(state.usage.rank.cost)}), prompt cache hit ${Math.round(state.usage.cacheHitRate * 100)}%`}
+          >
+            Claude this month {money(state.usage.total)}
+            {state.usage.rank.calls > 0 && ` · ~${money(state.usage.rank.avg)}/ranked job`}
+          </span>
+        )}
         <div className="flex flex-wrap gap-1.5">
           {(state?.sources ?? []).map((s) => {
             const b = sourceBadge(s)

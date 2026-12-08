@@ -1,6 +1,7 @@
 import { loadProfilePrompt } from '../../../_lib/jobScan/config'
 import { missingMailEnv } from '../../../_lib/jobScan/mail'
 import { readLog } from '../../../_lib/jobScan/log'
+import { readUsage, usageSummary } from '../../../_lib/jobScan/usage'
 import { currentState, isRunning, pushView } from '../../../_lib/jobScan/runner'
 import { EMPTY_STATE, stripDescriptions } from '../../../_lib/jobScan/state'
 
@@ -13,6 +14,7 @@ export async function GET() {
     running: isRunning(),
     mailMissing: missingMailEnv(),
     careerGoalsMissing: loadProfilePrompt().careerGoalsMissing,
+    usage: usageSummary(readUsage(process.cwd()), new Date()),
   })
   try {
     const state = currentState()

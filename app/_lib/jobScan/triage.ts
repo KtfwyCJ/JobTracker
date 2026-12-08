@@ -1,4 +1,4 @@
-import { anthropicCall, type CallModel } from '../resume/llm'
+import { anthropicCall, type CallModel, type TokenUsage } from '../resume/llm'
 import type { Fit } from './types'
 
 export const TRIAGE_BATCH_SIZE = 100
@@ -57,6 +57,7 @@ export async function triageTitles(
   profile: string,
   call: CallModel = anthropicCall,
   onBatch?: (done: number, total: number) => void,
+  onUsage?: (usage: TokenUsage) => void,
 ): Promise<Map<string, Fit>> {
   const out = new Map<string, Fit>()
   const system = systemPrompt(profile)
@@ -66,7 +67,7 @@ export async function triageTitles(
     const user = batch.map((it, j) => `${j + 1}. ${oneLine(it.title)} — ${oneLine(it.company)}`).join('\n')
     let fits: Fit[]
     try {
-      fits = parseBatch(await call({ system, user, schema: TRIAGE_SCHEMA, effort: 'low' }), batch.length)
+      fits = parseBatch(await call({ system, user, schema: TRIAGE_SCHEMA, effort: 'low', cacheSystem: true, onUsage }), batch.length)
     } catch {
       fits = Array(batch.length).fill('?')
     }

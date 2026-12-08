@@ -6,6 +6,7 @@ import type { CallModel } from '../../resume/llm'
 import { readLog, writeLog, type LogRow } from '../log'
 import { BusyError, RefusedError, canRankPhase, currentState, markPushed, push, pushView, startRank, startScan, __resetRunnerForTests, type RunnerDeps } from '../runner'
 import { EMPTY_STATE, readState, stripDescriptions, writeState } from '../state'
+import { readUsage, usageSummary } from '../usage'
 import type { SourceResult } from '../sources'
 import type { RawScanJob, ScanJob, ScanSource, ScanState } from '../types'
 
@@ -679,6 +680,20 @@ describe('scan window', () => {
     const s = readState(root)
     expect(s.jobs.map((j) => j.title)).toEqual(['English Software Engineer'])
     expect(s.jobs[0].description).toContain('We are looking for')
+  })
+
+  it('records real Claude token usage for triage and rank', async () => {
+    const base = fakeCall().call
+    const call: CallModel = async (args) => {
+      args.onUsage?.({ input: 100, output: 50, cacheRead: args.effort === 'medium' ? 3000 : 0, cacheWrite: 0 })
+      return base(args)
+    }
+    await startScan({}, deps({ call, sources: { freehire: ok('freehire', [raw({ title: 'AI Engineer' })]) } }))
+    await startRank('all', deps({ call }))
+    const s = usageSummary(readUsage(root), NOW)
+    expect(s.triage.calls).toBe(1)
+    expect(s.rank.calls).toBe(1)
+    expect(s.total).toBeGreaterThan(0)
   })
 
   it('EMPTY_STATE remembers 14 days', () => {

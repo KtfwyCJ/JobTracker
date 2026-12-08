@@ -14,6 +14,7 @@ import { verifyArbeitnow } from './sources/arbeitnow'
 import { verifyFreehire } from './sources/freehire'
 import { verifyStepStone } from './sources/stepstone'
 import { isGermanText } from './lang'
+import { addUsage } from './usage'
 import { EMPTY_STATE, readState, writeState } from './state'
 import { isTargetLocation } from './targetLocation'
 import { TRIAGE_BATCH_SIZE, triageTitles } from './triage'
@@ -208,6 +209,7 @@ export function startScan(opts: { days?: number; since?: string } = {}, deps: Pa
           state.progress = { done, total, label: triageLabel }
           save()
         },
+        (u) => addUsage(d.root, 'triage', u, d.now()),
       )
       const jobs: ScanJob[] = fresh
         .map((j) => {
@@ -353,7 +355,7 @@ export function startRank(keys: string[] | 'all', deps: Partial<RunnerDeps> = {}
               if (jd.reposted) update(key, { rank: repostRank() })
               else if (jd.offline) update(key, { rank: offlineRank() })
               else if (jd.text === null) update(key, { rankError: 'Could not fetch the JD' })
-              else update(key, { rank: await rankJob(job, jd.text, profile, d.call, d.now()) })
+              else update(key, { rank: await rankJob(job, jd.text, profile, d.call, d.now(), (u) => addUsage(d.root, 'rank', u, d.now())) })
             } catch (e) {
               update(key, { rankError: errMessage(e) })
             }

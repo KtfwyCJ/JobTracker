@@ -13,21 +13,39 @@ export class LlmError extends Error {
   }
 }
 
+/** Token counts reported by the API for one call. */
+export interface TokenUsage {
+  input: number
+  output: number
+  cacheRead: number
+  cacheWrite: number
+}
+
 export type CallModel = (args: {
   system: string
   user: string
   schema: object
   effort: 'low' | 'medium'
+  /** Mark the system prompt for prompt caching (it repeats across calls). */
+  cacheSystem?: boolean
+  /** Receives the call's real token usage. */
+  onUsage?: (usage: TokenUsage) => void
 }) => Promise<unknown>
 
-export const anthropicCall: CallModel = async ({ system, user, schema, effort }) => {
+export const anthropicCall: CallModel = async ({ system, user, schema, effort, cacheSystem, onUsage }) => {
   const client = new Anthropic()
   const response = await client.messages.create({
     model: MODEL,
     max_tokens: 16000,
-    system,
+    system: cacheSystem ? [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] : system,
     messages: [{ role: 'user', content: user }],
     output_config: { effort, format: { type: 'json_schema', schema: schema as Record<string, unknown> } },
+  })
+  onUsage?.({
+    input: response.usage.input_tokens,
+    output: response.usage.output_tokens,
+    cacheRead: response.usage.cache_read_input_tokens ?? 0,
+    cacheWrite: response.usage.cache_creation_input_tokens ?? 0,
   })
   if (response.stop_reason === 'refusal') throw new LlmError('Model refused to answer')
   if (response.stop_reason === 'max_tokens') throw new LlmError('Model output was truncated (max_tokens)')

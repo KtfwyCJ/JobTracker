@@ -1,4 +1,4 @@
-import { anthropicCall, LlmError, type CallModel } from '../resume/llm'
+import { anthropicCall, LlmError, type CallModel, type TokenUsage } from '../resume/llm'
 import type { Grade, RankResult, ScanJob } from './types'
 
 const JD_LIMIT = 12000
@@ -219,6 +219,7 @@ export async function rankJob(
   profile: string,
   call: CallModel = anthropicCall,
   now: Date = new Date(),
+  onUsage?: (usage: TokenUsage) => void,
 ): Promise<RankResult> {
   const user = `Title: ${job.title}
 Company: ${job.company}
@@ -226,5 +227,5 @@ Locations: ${job.locations.join('; ')}
 
 Job description:
 ${jd.slice(0, JD_LIMIT)}`
-  return finalizeRank(await call({ system: systemPrompt(profile), user, schema: RANK_SCHEMA, effort: 'medium' }), now)
+  return finalizeRank(await call({ system: systemPrompt(profile), user, schema: RANK_SCHEMA, effort: 'medium', cacheSystem: true, onUsage }), now)
 }
