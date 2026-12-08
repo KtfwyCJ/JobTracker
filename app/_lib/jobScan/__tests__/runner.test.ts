@@ -390,6 +390,32 @@ describe('startRank', () => {
     expect(u.rank.jobs).toBe(0) // fake calls report no usage
   })
 
+  it('a job whose page is gone (404) is excluded as offline without a model call', async () => {
+    await startScan({}, deps({ sources: { directory: ok('directory', [raw({ source: 'directory', title: 'AI Engineer', description: undefined })]) } }))
+    const c = fakeCall()
+    await startRank('all', deps({ call: c.call, fetch: (async () => new Response('', { status: 404 })) as unknown as typeof fetch }))
+    expect(c.calls.screen).toEqual([])
+    expect(readState(root).jobs[0].rank).toMatchObject({ excluded: true, offline: true })
+  })
+
+  it('a rate-limited LinkedIn JD is fetched through Apify when a token is set', async () => {
+    const li = raw({ source: 'linkedin', sourceId: '777', title: 'AI Engineer', description: undefined })
+    const f = (async (u: string) =>
+      u.startsWith('https://api.apify.com')
+        ? new Response(JSON.stringify([{ id: '777', description: 'We build AI products. '.repeat(20) }]), { status: 201 })
+        : new Response('', { status: 429 })) as unknown as typeof fetch
+    await startScan({}, deps({ fetch: f, sources: { linkedin: ok('linkedin', [li]) } }))
+    const c = fakeCall()
+    await startRank('all', deps({ call: c.call, fetch: f, apifyToken: 'tok' }))
+    expect(c.calls.screen).toEqual(['AI Engineer'])
+    expect(readState(root).jobs[0].rankError).toBeUndefined()
+
+    // without a token it stays a fetch failure
+    writeState({ ...readState(root), jobs: readState(root).jobs.map((j) => ({ ...j, rank: undefined })) }, root)
+    await startRank('all', deps({ call: fakeCall().call, fetch: f }))
+    expect(readState(root).jobs[0].rankError).toBe('Could not fetch the JD')
+  })
+
   it('resumes from an interrupted state', async () => {
     await scanned(['Software Engineer'])
     writeState({ ...readState(root), phase: 'ranking' }, root)

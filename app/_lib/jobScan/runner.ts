@@ -9,7 +9,7 @@ import { offlineRank, rankJob, repostRank, sortRanked } from './rank'
 import { SOURCES, type Fetch, type SourceResult } from './sources'
 import { errMessage } from './sources/shared'
 import { verifyGermanTechJobs } from './sources/germantechjobs'
-import { verifyLinkedIn } from './sources/linkedin'
+import { fetchLinkedInJdViaApify, linkedInId, verifyLinkedIn } from './sources/linkedin'
 import { verifyArbeitnow } from './sources/arbeitnow'
 import { verifyFreehire } from './sources/freehire'
 import { verifyStepStone } from './sources/stepstone'
@@ -27,6 +27,8 @@ export interface RunnerDeps {
   fetch: Fetch
   send: SendMail
   now: () => Date
+  /** Apify token for fetching rate-limited LinkedIn JDs at rank time (optional). */
+  apifyToken?: string
 }
 
 export class BusyError extends Error {
@@ -83,6 +85,7 @@ function resolveDeps(d: Partial<RunnerDeps> = {}): RunnerDeps {
     fetch: d.fetch ?? globalThis.fetch,
     send: d.send ?? gmailSend,
     now: d.now ?? (() => new Date()),
+    apifyToken: d.apifyToken ?? (process.env.VITEST ? undefined : process.env.APIFY_TOKEN),
   }
 }
 
@@ -370,7 +373,13 @@ export function startRank(keys: string[] | 'all', deps: Partial<RunnerDeps> = {}
           limit(async () => {
             const job = state.jobs.find((j) => j.key === key)!
             try {
-              const jd = await fetchJdDetail(job, d.fetch)
+              let jd = await fetchJdDetail(job, d.fetch)
+              // LinkedIn rate-limited the detail page: fetch the JD through Apify instead (paid, ~$0.0015).
+              const liId = linkedInId(job)
+              if (jd.blocked && liId && d.apifyToken) {
+                const text = await fetchLinkedInJdViaApify(liId, d.fetch, d.apifyToken)
+                if (text) jd = { text, reposted: false }
+              }
               if (jd.reposted) update(key, { rank: repostRank() })
               else if (jd.offline) update(key, { rank: offlineRank() })
               else if (jd.text === null) update(key, { rankError: 'Could not fetch the JD' })

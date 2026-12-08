@@ -169,7 +169,7 @@ async function searchLinkedInGuest(cfg: ScanConfig, f: Fetch): Promise<SourceRes
  * 403/429; jobs not checked (or whose page could not be read) are kept and checked again at rank time.
  */
 /** LinkedIn job id of a LinkedIn job, or of an aggregator job that came from LinkedIn. */
-function linkedInId(j: { source: string; sourceId: string; origin?: { source: string; id: string } }): string | null {
+export function linkedInId(j: { source: string; sourceId: string; origin?: { source: string; id: string } }): string | null {
   if (j.source === 'linkedin') return j.sourceId
   return j.origin?.source === 'linkedin' && j.origin.id ? j.origin.id : null
 }
@@ -200,4 +200,18 @@ export async function verifyLinkedIn<
     else if (!d.reposted) out.push(d.text ? { ...j, description: d.text } : j)
   }
   return out
+}
+
+/** A LinkedIn job's JD via the Apify actor bebity/linkedin-jobs-scraper (job URL input), ~$0.0015 per job. */
+export async function fetchLinkedInJdViaApify(jobId: string, f: Fetch, token: string): Promise<string | null> {
+  const run = await runApifyActor(
+    'bebity~linkedin-jobs-scraper',
+    { startUrls: [{ url: `https://www.linkedin.com/jobs/view/${jobId}/` }], maxRowsPerUrl: 1 },
+    token,
+    f,
+  )
+  if (run.status === 'error') return null
+  const item = (run.items as { description?: string }[])[0]
+  const text = item?.description?.trim() ?? ''
+  return text.length >= 200 ? text : null
 }

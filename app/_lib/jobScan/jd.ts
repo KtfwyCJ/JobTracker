@@ -112,11 +112,12 @@ const get = (f: Fetch, url: string, headers: Record<string, string> = {}) =>
   })
 
 /** A job page's JD (JSON-LD description, else visible text); 'blocked' on 403/429. */
-export async function fetchPageJd(url: string, f: Fetch): Promise<{ status: 'ok' | 'blocked' | 'error'; text: string | null }> {
+export async function fetchPageJd(url: string, f: Fetch): Promise<{ status: 'ok' | 'blocked' | 'gone' | 'error'; text: string | null }> {
   if (!url) return { status: 'error', text: null }
   try {
     const res = await get(f, url)
     if (res.status === 403 || res.status === 429) return { status: 'blocked', text: null }
+    if (res.status === 404 || res.status === 410) return { status: 'gone', text: null }
     if (!res.ok) return { status: 'error', text: null }
     const body = await res.text()
     const text = jsonLdDescription(body) ?? htmlToText(body)
@@ -146,7 +147,7 @@ export function isLinkedInRepost(html: string): boolean {
 }
 
 export interface LinkedInDetail {
-  status: 'ok' | 'blocked' | 'error'
+  status: 'ok' | 'blocked' | 'gone' | 'error'
   text: string | null
   reposted: boolean
 }
@@ -156,6 +157,7 @@ export async function fetchLinkedInDetail(id: string, f: Fetch): Promise<LinkedI
   try {
     const res = await get(f, `https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${id}`)
     if (res.status === 403 || res.status === 429) return { status: 'blocked', text: null, reposted: false }
+    if (res.status === 404 || res.status === 410) return { status: 'gone', text: null, reposted: false }
     if (!res.ok) return { status: 'error', text: null, reposted: false }
     const html = await res.text()
     const reposted = isLinkedInRepost(html)
@@ -171,7 +173,7 @@ async function linkedinJd(job: Pick<ScanJob, 'sourceId' | 'description'>, f: Fet
   // The scan already read the page (and checked for a repost) when it verified the posting.
   if (job.description && job.description.length >= MIN_JD_CHARS) return { text: job.description, reposted: false }
   const d = await fetchLinkedInDetail(job.sourceId, f)
-  return { text: d.text, reposted: d.reposted }
+  return { text: d.text, reposted: d.reposted, offline: d.status === 'gone', blocked: d.status === 'blocked' }
 }
 
 /** GermanTechJobs pages are client-rendered; the job is embedded as `window.__detailedJob = {...}`. */
@@ -250,8 +252,10 @@ export interface JdDetail {
   text: string | null
   /** LinkedIn only: the posting is marked "Reposted". */
   reposted: boolean
-  /** GermanTechJobs only: the job page now redirects to a listing (taken down). */
+  /** The job has been taken down (404/410, or GermanTechJobs' listing redirect). */
   offline?: boolean
+  /** LinkedIn rate-limited the detail request (429/403): the JD may be fetched another way. */
+  blocked?: boolean
 }
 
 export async function fetchJdDetail(
@@ -269,7 +273,8 @@ export async function fetchJdDetail(
     const text = htmlToText(job.description)
     if (text.length >= MIN_JD_CHARS) return plain(text)
   }
-  return plain(await genericJd(job.url, f))
+  const page = await fetchPageJd(job.url, f)
+  return { text: page.text, reposted: false, ...(page.status === 'gone' ? { offline: true } : {}) }
 }
 
 export async function fetchJd(
