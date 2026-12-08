@@ -220,6 +220,6 @@ describe('scan window (cfg.days)', () => {
 
 describe('SOURCES', () => {
   it('has all registered sources', () => {
-    expect(Object.keys(SOURCES).sort()).toEqual(['directory', 'linkedin', 'stepstone'])
+    expect(Object.keys(SOURCES).sort()).toEqual(['directory', 'indeed', 'linkedin', 'stepstone'])
   })
 })

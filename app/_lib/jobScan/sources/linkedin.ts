@@ -3,11 +3,102 @@ import type { ScanConfig } from '../config'
 import { fetchLinkedInDetail } from '../jd'
 import type { RawScanJob } from '../types'
 import { pLimit } from '../limit'
+import { isTargetLocation } from '../targetLocation'
+import { APIFY_MAX_PER_QUERY, APIFY_QUERY_COUNT, relativeAgo, runApifyActor, scanCutoff, usd } from './apify'
 import { errMessage, FETCH_TIMEOUT_MS, HttpError, summarize, type Fetch, type SourceResult } from './shared'
 
 const SEARCH_URL = 'https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search'
 
-export async function searchLinkedIn(cfg: ScanConfig, f: Fetch = fetch): Promise<SourceResult> {
+/**
+ * LinkedIn: the free guest API first; if it is rate-limited and returned nothing, fall back to the
+ * paid Apify actor (when APIFY_TOKEN is set).
+ */
+export async function searchLinkedIn(
+  cfg: ScanConfig,
+  f: Fetch = fetch,
+  opts: { apifyToken?: string } = { apifyToken: process.env.APIFY_TOKEN },
+): Promise<SourceResult> {
+  const guest = await searchLinkedInGuest(cfg, f)
+  if (guest.status.status !== 'blocked' || guest.jobs.length > 0 || !opts.apifyToken) return guest
+  return searchLinkedInApify(cfg, f, opts.apifyToken)
+}
+
+const APIFY_ACTOR = 'curious_coder~linkedin-jobs-scraper'
+// curious_coder/linkedin-jobs-scraper on the Apify free plan: $0.002 per result, $0.00005 per start.
+const PRICE_ITEM = 0.002
+const PRICE_START = 0.00005
+
+interface ApifyLinkedInItem {
+  id?: string | number
+  title?: string
+  companyName?: string
+  location?: string
+  link?: string
+  postedAt?: string
+  postedAtRelative?: string
+  descriptionText?: string
+}
+
+async function searchLinkedInApify(cfg: ScanConfig, f: Fetch, token: string): Promise<SourceResult> {
+  const now = new Date()
+  const cutoff = scanCutoff(cfg, now.getTime())
+  const windowHours = (now.getTime() - cutoff) / 3_600_000
+  const datePosted = windowHours <= 24 ? 'past24Hours' : windowHours <= 24 * 7 ? 'pastWeek' : 'pastMonth'
+  const jobs: RawScanJob[] = []
+  const seen = new Set<string>()
+  const limit = pLimit(2)
+  let runs = 0
+  let charged = 0
+  let lastError = ''
+  await Promise.all(
+    cfg.queries.slice(0, APIFY_QUERY_COUNT).map((keywords) =>
+      limit(async () => {
+        const run = await runApifyActor(
+          APIFY_ACTOR,
+          { keywords, location: cfg.nationwideLocation, datePosted, limitPerSource: APIFY_MAX_PER_QUERY, scrapeCompany: false },
+          token,
+          f,
+        )
+        if (run.status === 'error') {
+          lastError = run.error
+          return
+        }
+        runs++
+        charged += run.items.length
+        for (const it of run.items as ApifyLinkedInItem[]) {
+          const id = it.id === undefined ? '' : String(it.id)
+          if (!id || !it.title || seen.has(id)) continue
+          const postedAt =
+            relativeAgo(it.postedAtRelative ?? '', now) ?? (it.postedAt && !Number.isNaN(Date.parse(it.postedAt)) ? new Date(it.postedAt).toISOString() : '')
+          if (postedAt && Date.parse(postedAt) < cutoff) continue
+          const location = it.location ?? ''
+          if (!isTargetLocation(location)) continue
+          seen.add(id)
+          jobs.push({
+            source: 'linkedin',
+            sourceId: id,
+            title: it.title,
+            company: it.companyName ?? '',
+            location,
+            url: (it.link ?? '').split('?')[0],
+            postedAt,
+            ...(it.descriptionText ? { description: it.descriptionText } : {}),
+          })
+        }
+      }),
+    ),
+  )
+  if (runs === 0) {
+    return { jobs, status: { source: 'linkedin', status: 'blocked', count: 0, error: `Rate-limited; Apify fallback failed: ${lastError}` } }
+  }
+  const cost = runs * PRICE_START + charged * PRICE_ITEM
+  return {
+    jobs,
+    status: { source: 'linkedin', status: 'ok', count: jobs.length, note: `via Apify (free API rate-limited) · ${charged} results · ≈${usd(cost)}` },
+  }
+}
+
+async function searchLinkedInGuest(cfg: ScanConfig, f: Fetch): Promise<SourceResult> {
   // Nationwide gets two pages, each preferred city and Luxembourg one: ~11 x (2 + 7 + 1) requests.
   const targets: Array<{ location: string; start: number }> = [
     { location: cfg.nationwideLocation, start: 0 },

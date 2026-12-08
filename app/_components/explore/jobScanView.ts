@@ -9,6 +9,7 @@ const SOURCE_LABELS: Record<ScanSource, string> = {
   workable: 'Workable',
   germantechjobs: 'GermanTechJobs',
   stepstone: 'StepStone',
+  indeed: 'Indeed',
 }
 
 export function sourceLabel(source: ScanSource): string {
@@ -91,7 +92,7 @@ export function sourceBadge(s: SourceStatusEntry): { text: string; tone: 'ok' | 
   const label = sourceLabel(s.source)
   if (s.status === 'ok') {
     return s.count > 0
-      ? { text: `${label} ${s.count} ✓`, tone: 'ok', title: s.error }
+      ? { text: `${label} ${s.count} ✓${s.note?.includes('Apify') ? ' · Apify' : ''}`, tone: 'ok', title: [s.note, s.error].filter(Boolean).join(' — ') || undefined }
       : { text: `${label} 0 ⚠`, tone: 'warn', title: 'This source returned 0 jobs' }
   }
   if (s.status === 'blocked') {

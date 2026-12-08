@@ -1,4 +1,4 @@
-export type ScanSource = 'linkedin' | 'freehire' | 'arbeitsagentur' | 'arbeitnow' | 'directory' | 'workable' | 'germantechjobs' | 'stepstone'
+export type ScanSource = 'linkedin' | 'freehire' | 'arbeitsagentur' | 'arbeitnow' | 'directory' | 'workable' | 'germantechjobs' | 'stepstone' | 'indeed'
 export type Fit = 'High' | 'Medium' | 'Low' | '?'
 export type Gate = 'PASS' | 'FLAG' | 'FAIL'
 export type Grade = 'Strong Fit' | 'Good Fit' | 'Moderate Fit' | 'Weak Fit' | 'Poor Fit'
@@ -65,6 +65,8 @@ export interface SourceStatusEntry {
   status: 'ok' | 'blocked' | 'error'
   count: number
   error?: string
+  /** Extra info for the badge tooltip, e.g. "via Apify · 37 results · ≈$0.07". */
+  note?: string
 }
 
 export type RunningPhase = 'scanning' | 'ranking' | 'pushing'

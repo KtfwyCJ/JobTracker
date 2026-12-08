@@ -1,0 +1,347 @@
+[
+ {
+  "salary": null,
+  "id": "56713319b7515d0d",
+  "companyDetails": {
+   "name": "Just Eat",
+   "reviewCount": 716,
+   "rating": 3.1,
+   "ceoName": "Jitse Groen",
+   "ceoPhotoUrl": "https://d2q79iu7y748jz.cloudfront.net/s/_ceophoto/512x512/4c961e27987bfe1cfb8dba93f04eff65",
+   "industry": "Iv1_INTERNET_AND_SOFTWARE",
+   "sectorNames": [
+    "Iv1_INTERNET_AND_SOFTWARE"
+   ],
+   "employeeRange": "1,001 to 5,000",
+   "revenue": "$100M to $500M (USD)",
+   "headquartersLocation": {
+    "address": "2 Fleet Place House, London, EC4M 7RF"
+   },
+   "websiteUrl": "http://careers.justeattakeaway.com",
+   "headerImageUrl": "https://d2q79iu7y748jz.cloudfront.net/s/_headerimage/1960x400/3995216ac7854b69e0d907c0de4cc7ab",
+   "logoUrl": "https://d2q79iu7y748jz.cloudfront.net/s/_logo/cb00f34ceff29ba2f3fbdc55b392458a"
+  },
+  "viewJobLink": "/viewjob?jk=56713319b7515d0d",
+  "companyOverviewLink": "https://de.indeed.com/cmp/Just-Eat",
+  "expirationDate": null,
+  "expired": false,
+  "benefits": [],
+  "attributes": [
+   {
+    "key": "3GFKV",
+    "label": "Überwachung von Qualitätsindikatoren"
+   },
+   {
+    "key": "3NGCQ",
+    "label": "Produktbewertung (Aufgabe in der Systementwicklung)"
+   },
+   {
+    "key": "5BYE6",
+    "label": "Entwicklung der Testautomatisierung (Methoden der Qualitätssicherung)"
+   },
+   {
+    "key": "7PBA4",
+    "label": "Software-Fehlerbehebung"
+   },
+   {
+    "key": "9VXTC",
+    "label": "Softwareverteilung"
+   },
+   {
+    "key": "BXC4X",
+    "label": "Datenanalyse"
+   },
+   {
+    "key": "CF3CP",
+    "label": "Vollzeit"
+   },
+   {
+    "key": "D3N7S",
+    "label": "Git"
+   },
+   {
+    "key": "DN85V",
+    "label": "Büro"
+   },
+   {
+    "key": "F5HR5",
+    "label": "Anwendungsentwicklung"
+   },
+   {
+    "key": "FGY89",
+    "label": "SQL"
+   },
+   {
+    "key": "H98DC",
+    "label": "Docker"
+   },
+   {
+    "key": "HCXZ9",
+    "label": "Software-Qualitätssicherung"
+   },
+   {
+    "key": "HY949",
+    "label": "Kontinuierlicher Verbesserungsprozess"
+   },
+   {
+    "key": "KKS5B",
+    "label": "Continuous Integration"
+   },
+   {
+    "key": "PAXZC",
+    "label": "Hybrides Arbeiten"
+   },
+   {
+    "key": "STFMZ",
+    "label": "Systemanalysen"
+   },
+   {
+    "key": "TKG4S",
+    "label": "Datenvisualisierung"
+   },
+   {
+    "key": "W28HB",
+    "label": "Verantwortungsvolle KI"
+   },
+   {
+    "key": "X62BT",
+    "label": "Python"
+   },
+   {
+    "key": "XVWKP",
+    "label": "KPI-Analyse"
+   },
+   {
+    "key": "Y72YJ",
+    "label": "Debugging"
+   }
+  ],
+  "language": "en",
+  "occupations": [
+   {
+    "key": "6D2D2",
+    "label": "Daten- und Datenbankberufe"
+   },
+   {
+    "key": "EHPW9",
+    "label": "Berufe in der Informationstechnologie"
+   },
+   {
+    "key": "U3FAJ",
+    "label": "Datenwissenschaftler*innen und Statistiker*innen"
+   }
+  ],
+  "socialInsurance": [],
+  "formattedLocation": "10997 Berlin-Kreuzberg",
+  "highVolumeHiring": false,
+  "jobLocationCity": "Berlin-Kreuzberg",
+  "jobLocationState": "BE",
+  "jobTypes": [
+   "Vollzeit"
+  ],
+  "newJob": true,
+  "pubDate": 1796623200000,
+  "title": "Data Scientist/AI Engineer",
+  "urgentlyHiring": false,
+  "jobDescription": "Position: Data Scientist – AI Engineering (Mid-level)\n\nDepartment: Logistics Tech – Data Science & AI\n\nReporting to: Data Science Manager\n\nLocation: Amsterdam, Berlin, London\n\nHybrid role: 3 days a week from our office & 2 days working from home\n\nFull/Part time: Full time\n\nReady for a challenge?\n\nThen Just Eat Takeaway.com might be the place for you. We're a leading global online delivery platform",
+  "originalApplyUrl": "https://wd3.myworkdaysite.com/recruiting/takeaway/JET-ECS-R/job/Fleet-Place-Office/Data-Scientist_R_053903-2",
+  "location": {
+   "countryCode": "DE",
+   "admin1Code": "BE",
+   "admin1Name": null,
+   "admin2Code": "11000",
+   "admin2Name": null,
+   "admin3Code": null,
+   "admin3Name": null,
+   "admin4Code": null,
+   "admin4Name": null,
+   "city": "Berlin-Kreuzberg",
+   "state": null,
+   "countryName": "Deutschland",
+   "postalCode": "10997",
+   "latitude": 52.499245,
+   "longitude": 13.446007,
+   "streetAddress": "Schlesische Straße 34",
+   "fullAddress": "Schlesische Straße 34, 10997 Berlin-Kreuzberg",
+   "formatted": {
+    "long": "10997 Berlin-Kreuzberg",
+    "short": "Berlin-Kreuzberg"
+   }
+  },
+  "isRepost": false,
+  "jobDescriptionHTML": "",
+  "trackingKey": "5-yul1-0-1k9a8qkupj0r5800-56713319b7515d0d",
+  "jobSourceName": "JoveoJustEatCorporate"
+ },
+ {
+  "salary": null,
+  "id": "88b575db8ea5a71c",
+  "companyDetails": {
+   "name": "Web Computing GmbH",
+   "reviewCount": 0,
+   "rating": 0,
+   "ceoName": null,
+   "ceoPhotoUrl": null,
+   "industry": null,
+   "sectorNames": [],
+   "employeeRange": null,
+   "revenue": null,
+   "headquartersLocation": null,
+   "websiteUrl": null,
+   "headerImageUrl": "",
+   "logoUrl": "https://d2q79iu7y748jz.cloudfront.net/s/_logo/89ec0b8b305999e6c9e6065d74e425d1"
+  },
+  "viewJobLink": "/viewjob?jk=88b575db8ea5a71c",
+  "companyOverviewLink": "https://de.indeed.com/cmp/Web-Computing-Gmbh",
+  "expirationDate": null,
+  "expired": false,
+  "benefits": [
+   {
+    "key": "UXH7Y",
+    "label": "Weiterbildungsprogramme"
+   },
+   {
+    "key": "WZ9TD",
+    "label": "Flexible Arbeitszeiten"
+   }
+  ],
+  "attributes": [
+   {
+    "key": "2RKFR",
+    "label": "TensorFlow"
+   },
+   {
+    "key": "5QWDV",
+    "label": "Festanstellung"
+   },
+   {
+    "key": "8CW29",
+    "label": "Lebenslauf"
+   },
+   {
+    "key": "8N8SP",
+    "label": "PyTorch"
+   },
+   {
+    "key": "CF3CP",
+    "label": "Vollzeit"
+   },
+   {
+    "key": "D866K",
+    "label": "Englisch"
+   },
+   {
+    "key": "DSQF7",
+    "label": "Homeoffice"
+   },
+   {
+    "key": "EXSNN",
+    "label": "Master"
+   },
+   {
+    "key": "F5HR5",
+    "label": "Anwendungsentwicklung"
+   },
+   {
+    "key": "HEGCZ",
+    "label": "C"
+   },
+   {
+    "key": "MW63R",
+    "label": "Computerlinguistik"
+   },
+   {
+    "key": "NTJWX",
+    "label": "Berufseinsteiger*innen"
+   },
+   {
+    "key": "Q6B6M",
+    "label": "Master – Wirtschaftsinformatik"
+   },
+   {
+    "key": "QE236",
+    "label": "Agile"
+   },
+   {
+    "key": "RKJPU",
+    "label": "Master – Informatik"
+   },
+   {
+    "key": "UJF52",
+    "label": "Künstliche Intelligenz"
+   },
+   {
+    "key": "UXH7Y",
+    "label": "Weiterbildungsprogramme"
+   },
+   {
+    "key": "WD7PP",
+    "label": "TypeScript"
+   },
+   {
+    "key": "WZ9TD",
+    "label": "Flexible Arbeitszeiten"
+   },
+   {
+    "key": "XMED8",
+    "label": "Deutsch"
+   }
+  ],
+  "language": "de",
+  "occupations": [
+   {
+    "key": "6D2D2",
+    "label": "Daten- und Datenbankberufe"
+   },
+   {
+    "key": "EHPW9",
+    "label": "Berufe in der Informationstechnologie"
+   },
+   {
+    "key": "U3FAJ",
+    "label": "Datenwissenschaftler*innen und Statistiker*innen"
+   }
+  ],
+  "socialInsurance": [],
+  "formattedLocation": "Home Office",
+  "highVolumeHiring": false,
+  "jobLocationCity": "Home Office",
+  "jobTypes": [
+   "Festanstellung",
+   "Vollzeit"
+  ],
+  "newJob": true,
+  "pubDate": 1796623200000,
+  "title": "AI Engineer",
+  "urgentlyHiring": false,
+  "jobDescription": "Festanstellung\nVollzeit\nRemote\nAb sofort\n\nBei uns arbeitest Du an Lösungen, die echten Mehrwert schaffen. Wir setzen auf Eigenverantwortung, kurze Entscheidungswege und ein Team, das sich gegenseitig unterstützt. Egal ob Berufseinstieg oder nächster Karriereschritt - wir suchen Menschen, die neugierig sind, Verantwortung übernehmen und gemeinsam mit uns die Zukunft von Software und KI gestalten mö",
+  "originalApplyUrl": "https://www.web-computing.de/stellen/ai-engineer",
+  "location": {
+   "countryCode": "DE",
+   "admin1Code": null,
+   "admin1Name": null,
+   "admin2Code": null,
+   "admin2Name": null,
+   "admin3Code": null,
+   "admin3Name": null,
+   "admin4Code": null,
+   "admin4Name": null,
+   "city": "Home Office",
+   "state": null,
+   "countryName": "Deutschland",
+   "postalCode": null,
+   "latitude": 25,
+   "longitude": -40,
+   "streetAddress": null,
+   "fullAddress": "Home Office",
+   "formatted": {
+    "long": "Home Office",
+    "short": "Home Office"
+   }
+  },
+  "isRepost": false,
+  "jobDescriptionHTML": "",
+  "trackingKey": "5-yul1-0-1k9a8qkupj0r5800-88b575db8ea5a71c",
+  "jobSourceName": "Web Computing GmbH"
+ }
+]
