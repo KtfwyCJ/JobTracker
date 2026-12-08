@@ -220,6 +220,7 @@ export async function rankJob(
   call: CallModel = anthropicCall,
   now: Date = new Date(),
   onUsage?: (usage: TokenUsage) => void,
+  opts: { model?: string; effort?: 'low' | 'medium' } = {},
 ): Promise<RankResult> {
   const user = `Title: ${job.title}
 Company: ${job.company}
@@ -227,5 +228,5 @@ Locations: ${job.locations.join('; ')}
 
 Job description:
 ${jd.slice(0, JD_LIMIT)}`
-  return finalizeRank(await call({ system: systemPrompt(profile), user, schema: RANK_SCHEMA, effort: 'medium', cacheSystem: true, onUsage }), now)
+  return finalizeRank(await call({ system: systemPrompt(profile), user, schema: RANK_SCHEMA, effort: opts.effort ?? 'medium', cacheSystem: true, onUsage, model: opts.model }), now)
 }

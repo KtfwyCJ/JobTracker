@@ -76,3 +76,18 @@ describe('triage and rank cache the system prompt and report usage', () => {
     expect(got[0].cacheRead).toBe(3000)
   })
 })
+
+describe('per-model pricing and the two-stage summary', () => {
+  const DEC = new Date(2026, 11, 8, 10)
+  it('prices Haiku screening and Opus ranking separately; avg is per screened job', () => {
+    addUsage(root, 'screen', u({ input: 1_000_000 }), DEC, 'claude-haiku-5-5')
+    addUsage(root, 'screen', u({ input: 1_000_000 }), DEC, 'claude-haiku-5-5')
+    addUsage(root, 'rank', u({ output: 1_000_000 }), DEC, 'claude-opus-5-5')
+    const s = usageSummary(readUsage(root), DEC)
+    expect(s.screen.cost).toBeCloseTo(0.2) // 2 x $0.10
+    expect(s.rank.cost).toBeCloseTo(20)
+    expect(s.rank.jobs).toBe(2)
+    expect(s.rank.avg).toBeCloseTo(20.2 / 2)
+    expect(s.total).toBeCloseTo(20.2)
+  })
+})

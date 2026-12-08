@@ -36,6 +36,8 @@ export interface RankResult {
   reposted?: boolean
   /** The job page is gone (taken down) — excluded without a model call. */
   offline?: boolean
+  /** Decided by the cheap Haiku screen alone (excluded or scored below the re-rank threshold). */
+  screened?: boolean
 }
 
 export interface ScanJob {

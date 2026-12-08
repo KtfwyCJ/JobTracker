@@ -1,4 +1,4 @@
-import { anthropicCall, type CallModel } from '../resume/llm'
+import { anthropicCall, type CallModel, HAIKU_MODEL, OPUS_MODEL } from '../resume/llm'
 import { loadProfilePrompt, loadScanConfig, type ScanConfig } from './config'
 import { fetchJdDetail } from './jd'
 import { pLimit } from './limit'
@@ -18,7 +18,7 @@ import { addUsage } from './usage'
 import { EMPTY_STATE, readState, writeState } from './state'
 import { isTargetLocation } from './targetLocation'
 import { TRIAGE_BATCH_SIZE, triageTitles } from './triage'
-import type { Fit, Phase, RunningPhase, ScanJob, ScanSource, ScanState } from './types'
+import type { Fit, Phase, RankResult, RunningPhase, ScanJob, ScanSource, ScanState } from './types'
 
 export interface RunnerDeps {
   root: string
@@ -255,6 +255,25 @@ export function startScan(opts: { days?: number; since?: string } = {}, deps: Pa
   })()
 }
 
+/** Haiku screen scores below this are final (Weak/Poor Fit); at or above it, Opus re-ranks. */
+export const SCREEN_RERANK_MIN = 45
+
+/**
+ * Two-stage rank: Claude Haiku 5.5 screens every job cheaply; its result is final when it excludes
+ * the job or scores it below SCREEN_RERANK_MIN. Otherwise Claude Opus 5.5 (effort low) re-ranks it.
+ */
+async function rankTwoStage(job: ScanJob, jd: string, profile: string, d: RunnerDeps): Promise<RankResult> {
+  const screen = await rankJob(job, jd, profile, d.call, d.now(), (u) => addUsage(d.root, 'screen', u, d.now(), HAIKU_MODEL), {
+    model: HAIKU_MODEL,
+    effort: 'medium',
+  })
+  if (screen.excluded || screen.total < SCREEN_RERANK_MIN) return { ...screen, screened: true }
+  return rankJob(job, jd, profile, d.call, d.now(), (u) => addUsage(d.root, 'rank', u, d.now(), OPUS_MODEL), {
+    model: OPUS_MODEL,
+    effort: 'low',
+  })
+}
+
 /** Keep undated jobs; with no cutoff keep everything. */
 function postedOnOrAfter(postedAt: string, since: string | undefined): boolean {
   if (!since || !postedAt) return true
@@ -355,7 +374,7 @@ export function startRank(keys: string[] | 'all', deps: Partial<RunnerDeps> = {}
               if (jd.reposted) update(key, { rank: repostRank() })
               else if (jd.offline) update(key, { rank: offlineRank() })
               else if (jd.text === null) update(key, { rankError: 'Could not fetch the JD' })
-              else update(key, { rank: await rankJob(job, jd.text, profile, d.call, d.now(), (u) => addUsage(d.root, 'rank', u, d.now())) })
+              else update(key, { rank: await rankTwoStage(job, jd.text, profile, d) })
             } catch (e) {
               update(key, { rankError: errMessage(e) })
             }

@@ -25,7 +25,8 @@ import {
 type UsageView = {
   month: string
   triage: { calls: number; cost: number }
-  rank: { calls: number; cost: number; avg: number }
+  screen: { calls: number; cost: number }
+  rank: { calls: number; cost: number; jobs: number; avg: number }
   total: number
   cacheHitRate: number
 }
@@ -303,10 +304,10 @@ export default function JobScanPanel() {
         {state?.usage && (
           <span
             className="text-xs text-zinc-500"
-            title={`Claude API, ${state.usage.month}: triage ${state.usage.triage.calls} calls (${money(state.usage.triage.cost)}), rank ${state.usage.rank.calls} jobs (${money(state.usage.rank.cost)}), prompt cache hit ${Math.round(state.usage.cacheHitRate * 100)}%`}
+            title={`Claude API, ${state.usage.month}: triage ${state.usage.triage.calls} calls (${money(state.usage.triage.cost)}) · quick screen (Haiku) ${state.usage.screen.calls} jobs (${money(state.usage.screen.cost)}) · full rank (Opus) ${state.usage.rank.calls} jobs (${money(state.usage.rank.cost)}) · prompt cache hit ${Math.round(state.usage.cacheHitRate * 100)}%`}
           >
             Claude this month {money(state.usage.total)}
-            {state.usage.rank.calls > 0 && ` · ~${money(state.usage.rank.avg)}/ranked job`}
+            {state.usage.rank.jobs > 0 && ` · ~${money(state.usage.rank.avg)}/ranked job`}
           </span>
         )}
         <div className="flex flex-wrap gap-1.5">
@@ -523,6 +524,11 @@ function RankedRow({ job, now, open, onToggle }: { job: ScanJob; now: Date; open
         <button onClick={onToggle} className="min-w-0 flex-1 truncate text-left text-zinc-900 hover:underline" aria-expanded={open}>
           {job.title} · {job.company}
         </button>
+        {r.screened && (
+          <span className="rounded bg-zinc-100 px-1 text-[10px] text-zinc-500" title="Scored by the quick Haiku screen only (below the Opus re-rank threshold)">
+            quick
+          </span>
+        )}
         {job.pushedAt && <span className="text-xs text-green-700">Pushed</span>}
         <PostedAt iso={job.postedAt} now={now} />
         <a href={job.url} target="_blank" rel="noreferrer" className="text-zinc-400 hover:text-zinc-900" aria-label="Open link">↗</a>

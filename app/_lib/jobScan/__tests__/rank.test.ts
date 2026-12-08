@@ -169,3 +169,18 @@ describe('RANK_SCHEMA', () => {
     walk(RANK_SCHEMA, 'schema')
   })
 })
+
+describe('rankJob model options', () => {
+  it('passes the model and effort through to the call', async () => {
+    let seen: { model?: string; effort?: string } = {}
+    const call = (async (args: { model?: string; effort: string }) => {
+      seen = args
+      return {
+        eligibility: { verdict: 'PASS', quote: '' }, language: { verdict: 'PASS', quote: '' }, location: { verdict: 'PASS', note: '' },
+        technical: 80, experience: 80, career: 80, strengths: ['s'], gaps: ['g'], deadline: null,
+      }
+    }) as never
+    await rankJob({ title: 'T', company: 'C', locations: [] } as never, 'jd', 'p', call, new Date(), undefined, { model: 'claude-haiku-5-5', effort: 'medium' })
+    expect(seen).toMatchObject({ model: 'claude-haiku-5-5', effort: 'medium' })
+  })
+})

@@ -5,6 +5,8 @@ import { PROFILE_IDS, type Evidence, type JdAnalysis, type JdRequirement, type L
 
 export const MAX_BULLETS = 11
 const MODEL = 'claude-opus-5-5'
+export const OPUS_MODEL = MODEL
+export const HAIKU_MODEL = 'claude-haiku-5-5'
 
 export class LlmError extends Error {
   constructor(message: string) {
@@ -30,12 +32,14 @@ export type CallModel = (args: {
   cacheSystem?: boolean
   /** Receives the call's real token usage. */
   onUsage?: (usage: TokenUsage) => void
+  /** Model id; defaults to Claude Opus 5.5. */
+  model?: string
 }) => Promise<unknown>
 
-export const anthropicCall: CallModel = async ({ system, user, schema, effort, cacheSystem, onUsage }) => {
+export const anthropicCall: CallModel = async ({ system, user, schema, effort, cacheSystem, onUsage, model }) => {
   const client = new Anthropic()
   const response = await client.messages.create({
-    model: MODEL,
+    model: model ?? MODEL,
     max_tokens: 16000,
     system: cacheSystem ? [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] : system,
     messages: [{ role: 'user', content: user }],

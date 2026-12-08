@@ -43,10 +43,19 @@ const rankOut = (technical = 80) => ({
 })
 
 /** Triage: fit from a title→fit map (default High). Rank: success unless the title is in `failRank`. */
-function fakeCall(opts: { fits?: Record<string, string>; failRank?: string[] } = {}) {
-  const calls = { triage: 0, rank: [] as string[] }
-  const call: CallModel = async ({ user, effort }) => {
-    if (effort === 'low') {
+/** Triage prompts list numbered titles; rank prompts start with "Title:". */
+const isRankPrompt = (user: string) => /^Title: /m.test(user)
+const HAIKU = 'claude-haiku-5-5'
+
+/**
+ * Triage: fit from a title→fit map (default High). Rank: success unless the title is in `failRank`;
+ * `screen` sets the Haiku screening result per title (default: passes to the Opus stage).
+ * `calls.rank` lists final-stage (Opus) rank calls, `calls.screen` the Haiku ones.
+ */
+function fakeCall(opts: { fits?: Record<string, string>; failRank?: string[]; screen?: Record<string, number | 'german'> } = {}) {
+  const calls = { triage: 0, rank: [] as string[], screen: [] as string[], models: [] as (string | undefined)[], efforts: [] as string[] }
+  const call: CallModel = async ({ user, effort, model }) => {
+    if (!isRankPrompt(user)) {
       calls.triage++
       const lines = user.split('\n').filter((l) => /^\d+\. /.test(l))
       return {
@@ -57,8 +66,17 @@ function fakeCall(opts: { fits?: Record<string, string>; failRank?: string[] } =
       }
     }
     const title = /^Title: (.*)$/m.exec(user)![1]
-    calls.rank.push(title)
+    calls.models.push(model)
+    calls.efforts.push(effort)
     if (opts.failRank?.includes(title)) throw new Error('model exploded')
+    if (model === HAIKU) {
+      calls.screen.push(title)
+      const sc = opts.screen?.[title]
+      if (sc === 'german') return { ...rankOut(), language: { verdict: 'FAIL', quote: 'fließend Deutsch' } }
+      if (typeof sc === 'number') return { ...rankOut(sc), experience: sc, career: sc }
+      return rankOut()
+    }
+    calls.rank.push(title)
     return rankOut()
   }
   return { call, calls }
@@ -137,7 +155,7 @@ describe('startScan', () => {
     const snapshots: Array<ScanState['progress']> = []
     const base = fakeCall().call
     const call: CallModel = async (args) => {
-      if (args.effort === 'low') snapshots.push(readState(root).progress)
+      if (!isRankPrompt(args.user)) snapshots.push(readState(root).progress)
       return base(args)
     }
     const many = Array.from({ length: 230 }, (_, i) => raw({ title: `Software Engineer ${i}`, company: `Co${i}` }))
@@ -353,6 +371,23 @@ describe('startRank', () => {
     expect(r.sent).toBe(1)
     expect(sent!.text).toContain('AI Engineer')
     expect(readLog(root).find((x) => x.title === 'Frontend Engineer')!.pushedAt).toBeNull()
+  })
+
+  it('two-stage rank: Haiku screens every job, Opus (effort low) re-ranks only promising ones', async () => {
+    await scanned(['Software Engineer', 'AI Engineer', 'Platform Engineer'])
+    const c = fakeCall({ screen: { 'AI Engineer': 30, 'Platform Engineer': 'german' } })
+    await startRank('all', deps({ call: c.call }))
+    expect(c.calls.screen.sort()).toEqual(['AI Engineer', 'Platform Engineer', 'Software Engineer'])
+    expect(c.calls.rank).toEqual(['Software Engineer'])
+    expect(c.calls.models.filter((m) => m !== HAIKU)).toEqual(['claude-opus-5-5'])
+    expect(c.calls.efforts[c.calls.models.indexOf('claude-opus-5-5')]).toBe('low')
+    const s = readState(root)
+    const byTitle = (t: string) => s.jobs.find((j) => j.title === t)!.rank!
+    expect(byTitle('Software Engineer').screened).toBeFalsy()
+    expect(byTitle('AI Engineer')).toMatchObject({ screened: true, total: 30, excluded: false })
+    expect(byTitle('Platform Engineer')).toMatchObject({ screened: true, excluded: true })
+    const u = usageSummary(readUsage(root), NOW)
+    expect(u.rank.jobs).toBe(0) // fake calls report no usage
   })
 
   it('resumes from an interrupted state', async () => {
@@ -685,7 +720,7 @@ describe('scan window', () => {
   it('records real Claude token usage for triage and rank', async () => {
     const base = fakeCall().call
     const call: CallModel = async (args) => {
-      args.onUsage?.({ input: 100, output: 50, cacheRead: args.effort === 'medium' ? 3000 : 0, cacheWrite: 0 })
+      args.onUsage?.({ input: 100, output: 50, cacheRead: isRankPrompt(args.user) ? 3000 : 0, cacheWrite: 0 })
       return base(args)
     }
     await startScan({}, deps({ call, sources: { freehire: ok('freehire', [raw({ title: 'AI Engineer' })]) } }))
@@ -712,7 +747,7 @@ describe('retry after push', () => {
   function callFor(plan: Record<string, 'fail' | 'german'>): CallModel {
     const base = fakeCall().call
     return async (args) => {
-      if (args.effort === 'low') return base(args)
+      if (!isRankPrompt(args.user)) return base(args)
       const title = /^Title: (.*)$/m.exec(args.user)![1]
       if (plan[title] === 'fail') throw new Error('Could not fetch the JD')
       if (plan[title] === 'german') return { ...rankOut(), language: { verdict: 'FAIL', quote: 'fließend Deutsch' } }
