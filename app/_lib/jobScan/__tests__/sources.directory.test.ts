@@ -33,6 +33,24 @@ describe('searchDirectory', () => {
     expect(r.jobs[0]).toMatchObject({ source: 'directory', company: 'Gamma', url: expect.any(String) })
   })
 
+  it('drops places it cannot place in Germany (worldwide boards)', async () => {
+    const r = await searchDirectory(cfg, noFetch, {
+      entries: [entry('Gamma')],
+      mappingFor: () => mapping,
+      fetchAts: async () => [posting('1'), posting('2', { location: 'Utah' }), posting('3', { location: 'Hybrid' })],
+    })
+    expect(r.jobs.map((j) => j.sourceId)).toEqual(['1'])
+  })
+
+  it('says how many directory companies have a readable job board', async () => {
+    const r = await searchDirectory(cfg, noFetch, {
+      entries: [entry('Alpha'), entry('Beta'), entry('Gamma')],
+      mappingFor: (e) => (e.company === 'Alpha' ? null : mapping),
+      fetchAts: async () => [posting('1')],
+    })
+    expect(r.status.note).toBe('2 of 3 companies readable')
+  })
+
   it('reports error with N/M summary when every mapped company fails', async () => {
     const r = await searchDirectory(cfg, noFetch, {
       entries: [entry('A'), entry('B'), entry('C')],

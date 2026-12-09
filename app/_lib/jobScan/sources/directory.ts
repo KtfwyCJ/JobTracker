@@ -43,7 +43,7 @@ export async function searchDirectory(cfg: ScanConfig, _f?: Fetch, deps: Directo
               const t = new Date(p.postedAt).getTime()
               if (!Number.isNaN(t) && t < cutoff) continue
             }
-            if (!isTargetLocation(p.location)) continue
+            if (!isTargetLocation(p.location, { strict: true })) continue
             jobs.push({
               source: 'directory',
               sourceId: p.id,
@@ -65,5 +65,7 @@ export async function searchDirectory(cfg: ScanConfig, _f?: Fetch, deps: Directo
   if (mapped === 0) return summarize('directory', jobs, 0, false, 'no companies with a cached ATS mapping')
   const error = failed > 0 ? `${failed}/${mapped} companies failed (last: ${lastError})` : ''
   const result = summarize('directory', jobs, mapped - failed, false, error)
-  return error ? { ...result, status: { ...result.status, error } } : result
+  // Companies on Workday, SuccessFactors or their own portal are not read: say how much is covered.
+  const note = `${mapped} of ${entries.length} companies readable`
+  return { ...result, status: { ...result.status, note, ...(error ? { error } : {}) } }
 }

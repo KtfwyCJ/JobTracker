@@ -60,13 +60,41 @@ const TARGET_NAME_RE = anyWord(TARGET_NAMES)
 const LUXEMBOURG_PLACE_RE = anyWord(LUXEMBOURG_PLACES)
 const GERMAN_CITY_RE = anyWord(COUNTRY_CITIES.germany)
 
-export function isTargetLocation(location: string): boolean {
+/** English names of every ISO region except the targets ("lithuania", "united states"). */
+const OTHER_REGION_NAMES: ReadonlySet<string> = (() => {
+  const names = new Set<string>()
+  const dn = new Intl.DisplayNames(['en'], { type: 'region' })
+  const A = 65
+  for (let i = 0; i < 26; i++) {
+    for (let j = 0; j < 26; j++) {
+      const code = String.fromCharCode(A + i, A + j)
+      if (code === 'DE' || code === 'LU') continue
+      let name: string | undefined
+      try {
+        name = dn.of(code)
+      } catch {
+        continue
+      }
+      if (name && name !== code) names.add(name.toLowerCase())
+    }
+  }
+  return names
+})()
+
+/**
+ * `strict`: no benefit of the doubt for unrecognised places. For worldwide feeds (company job
+ * boards), where "Utah" or "Hybrid" is not a small German town.
+ */
+export function isTargetLocation(location: string, opts: { strict?: boolean } = {}): boolean {
   const loc = location.trim()
   if (!loc) return false
 
   // A trailing country ("…, Germany", "Braga, pt") is authoritative.
   const tail = countryFromLocationTail(loc)
   if (tail) return tail === 'germany'
+  // Any other country named as the last part ("Kaunas, Lithuania").
+  const last = loc.split(',').pop()!.trim().toLowerCase()
+  if (OTHER_REGION_NAMES.has(last)) return false
 
   if (OTHER_COUNTRY_RE.test(loc)) return false
   if (FOREIGN_CITY_RE.test(loc)) return false
@@ -82,5 +110,5 @@ export function isTargetLocation(location: string): boolean {
 
   // "Remote" (or "Remote, US") without a target country is not a target location.
   if (/remote/i.test(loc)) return false
-  return true
+  return !opts.strict
 }

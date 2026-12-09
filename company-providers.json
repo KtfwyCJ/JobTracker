@@ -1,1 +1,162 @@
-{}
+{
+  "Aleph Alpha": {
+    "platform": "ashby",
+    "board": "alephalpha"
+  },
+  "AUTO1 Group": {
+    "platform": "greenhouse",
+    "board": "auto1group"
+  },
+  "Awin": {
+    "platform": "greenhouse",
+    "board": "awin"
+  },
+  "Brainlab": {
+    "platform": "smartrecruiters",
+    "board": "brainlab"
+  },
+  "Celonis": {
+    "platform": "greenhouse",
+    "board": "celonis"
+  },
+  "Cloudflare": {
+    "platform": "greenhouse",
+    "board": "cloudflare"
+  },
+  "Continental": {
+    "platform": "smartrecruiters",
+    "board": "continental"
+  },
+  "Databricks": {
+    "platform": "greenhouse",
+    "board": "databricks"
+  },
+  "Delivery Hero": {
+    "platform": "smartrecruiters",
+    "board": "deliveryhero"
+  },
+  "Docker": {
+    "platform": "ashby",
+    "board": "docker"
+  },
+  "eGym": {
+    "platform": "ashby",
+    "board": "egym"
+  },
+  "Elastic": {
+    "platform": "greenhouse",
+    "board": "elastic"
+  },
+  "Enpal": {
+    "platform": "ashby",
+    "board": "enpal"
+  },
+  "Flix": {
+    "platform": "greenhouse",
+    "board": "flix"
+  },
+  "GetYourGuide": {
+    "platform": "ashby",
+    "board": "getyourguide"
+  },
+  "GitLab": {
+    "platform": "greenhouse",
+    "board": "gitlab"
+  },
+  "HelloFresh": {
+    "platform": "greenhouse",
+    "board": "hellofresh"
+  },
+  "Helsing": {
+    "platform": "greenhouse",
+    "board": "helsing"
+  },
+  "Hive": {
+    "platform": "greenhouse",
+    "board": "hive"
+  },
+  "IONOS": {
+    "platform": "greenhouse",
+    "board": "ionos"
+  },
+  "Isar Aerospace": {
+    "platform": "greenhouse",
+    "board": "isaraerospace"
+  },
+  "JetBrains": {
+    "platform": "greenhouse",
+    "board": "jetbrains"
+  },
+  "Marvel Fusion": {
+    "platform": "greenhouse",
+    "board": "marvelfusion"
+  },
+  "Merantix": {
+    "platform": "personio",
+    "board": "merantix"
+  },
+  "MongoDB": {
+    "platform": "greenhouse",
+    "board": "mongodb"
+  },
+  "N26": {
+    "platform": "greenhouse",
+    "board": "n26"
+  },
+  "n8n": {
+    "platform": "ashby",
+    "board": "n8n"
+  },
+  "NavVis": {
+    "platform": "greenhouse",
+    "board": "navvis"
+  },
+  "Neo4j": {
+    "platform": "greenhouse",
+    "board": "neo4j"
+  },
+  "Omio": {
+    "platform": "smartrecruiters",
+    "board": "omio"
+  },
+  "Parloa": {
+    "platform": "ashby",
+    "board": "parloa"
+  },
+  "Personio": {
+    "platform": "personio",
+    "board": "personio"
+  },
+  "Phoenix Contact": {
+    "platform": "greenhouse",
+    "board": "phoenixcontact"
+  },
+  "Redis": {
+    "platform": "ashby",
+    "board": "redis"
+  },
+  "Scout24": {
+    "platform": "greenhouse",
+    "board": "scout24"
+  },
+  "Snowflake": {
+    "platform": "ashby",
+    "board": "snowflake"
+  },
+  "Staffbase": {
+    "platform": "greenhouse",
+    "board": "staffbase"
+  },
+  "Stripe": {
+    "platform": "greenhouse",
+    "board": "stripe"
+  },
+  "SumUp": {
+    "platform": "greenhouse",
+    "board": "sumup"
+  },
+  "TWAICE": {
+    "platform": "personio",
+    "board": "twaice"
+  }
+}

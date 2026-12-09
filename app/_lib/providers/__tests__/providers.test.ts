@@ -72,6 +72,38 @@ describe('provider postedAt', () => {
   })
 })
 
+describe('smartrecruiters paging', () => {
+  it('follows offset pages until totalFound is reached', async () => {
+    const calls: string[] = []
+    vi.stubGlobal('fetch', async (input: unknown) => {
+      const url = new URL(String(input))
+      calls.push(url.search)
+      const offset = Number(url.searchParams.get('offset'))
+      const count = offset === 0 ? 100 : 30
+      return json({ totalFound: 130, content: Array.from({ length: count }, (_, i) => ({ id: `${offset + i}`, name: 'R' })) })
+    })
+    const jobs = await fetchAtsJobs(m('smartrecruiters'), 'Acme')
+    expect(jobs).toHaveLength(130)
+    expect(calls).toEqual(['?limit=100&offset=0', '?limit=100&offset=100'])
+  })
+
+  it('spells out the country code', async () => {
+    stubFetch(() => json({ totalFound: 2, content: [{ id: 'a', name: 'A', location: { city: 'Hanover', country: 'de' } }, { id: 'b', name: 'B', location: { city: 'Kaunas', country: 'lt' } }] }))
+    const jobs = await fetchAtsJobs(m('smartrecruiters'), 'Acme')
+    expect(jobs.map((j) => j.location)).toEqual(['Hanover, Germany', 'Kaunas, Lithuania'])
+  })
+
+  it('stops at the page cap', async () => {
+    let n = 0
+    vi.stubGlobal('fetch', async () => {
+      n++
+      return json({ totalFound: 100_000, content: Array.from({ length: 100 }, (_, i) => ({ id: `${n}-${i}`, name: 'R' })) })
+    })
+    await fetchAtsJobs(m('smartrecruiters'), 'Acme')
+    expect(n).toBe(10)
+  })
+})
+
 describe('fetchAtsJobs strictness', () => {
   const platforms: AtsMapping['platform'][] = ['greenhouse', 'ashby', 'lever', 'smartrecruiters', 'personio', 'pinpoint']
 
